@@ -405,13 +405,16 @@ func (r *rib) RemoveRoute(prefix netip.Prefix, rr rawRoute) (int, bool) {
 // FlushPeer removes a whole peer from the RIB, returning the number
 // of removed routes and the number of removed prefixes.
 func (r *rib) FlushPeer(peer uint32) (int, int) {
-	type shardResults struct {
-		prefixesToRemove []netip.Prefix
-		prefixesRemoved  int
-		routesRemoved    int
+	type prefixEntry struct {
+		prefix netip.Prefix
+		ref    prefixRef
 	}
 
-	results := make([]shardResults, len(r.shards))
+	type workerState struct {
+		prefixesRemoved []netip.Prefix
+		routesRemoved   int
+		prefixes        []prefixEntry
+	}
 
 	// Lock all shards in order, then the tree writer lock.
 	for _, rs := range r.shards {
@@ -420,25 +423,29 @@ func (r *rib) FlushPeer(peer uint32) (int, int) {
 	r.treeMu.Lock()
 	tree := r.tree.Load()
 
-	// Remove routes inside a transaction
-	tx := tree.Txn()
+	// Group prefixes by shard to avoid traversing the full tree in each goroutine.
+	states := make([]workerState, len(r.shards))
+	for i := range states {
+		states[i].prefixes = make([]prefixEntry, 0, tree.Size()/len(r.shards))
+	}
+	for prefix, ref := range tree.All() {
+		state := &states[ref.idx.shardIdx()]
+		state.prefixes = append(state.prefixes, prefixEntry{prefix: prefix, ref: ref})
+	}
 
 	// Iterate through all prefixes and remove peer routes.
 	var wg sync.WaitGroup
-	for i, rs := range r.shards {
+	for _, rs := range r.shards {
 		wg.Go(func() {
-			for prefix, ref := range tree.All() {
-				if ref.idx.shardIdx() != rs.idx {
-					continue
-				}
-				removed, empty := rs.removeRoutes(ref.idx, func(route route) bool {
+			state := &states[rs.idx]
+			for _, entry := range state.prefixes {
+				removed, empty := rs.removeRoutes(entry.ref.idx, func(route route) bool {
 					return route.peer == peer
 				}, false)
-				results[i].routesRemoved += removed
+				state.routesRemoved += removed
 				if empty {
-					rs.freePrefixIndex(ref.idx)
-					results[i].prefixesRemoved++
-					results[i].prefixesToRemove = append(results[i].prefixesToRemove, prefix)
+					rs.freePrefixIndex(entry.ref.idx)
+					state.prefixesRemoved = append(state.prefixesRemoved, entry.prefix)
 				}
 			}
 		})
@@ -447,14 +454,30 @@ func (r *rib) FlushPeer(peer uint32) (int, int) {
 
 	prefixesRemoved := 0
 	routesRemoved := 0
-	for _, r := range results {
-		prefixesRemoved += r.prefixesRemoved
-		routesRemoved += r.routesRemoved
-		for _, prefix := range r.prefixesToRemove {
-			tx.Delete(prefix)
-		}
+	for _, state := range states {
+		prefixesRemoved += len(state.prefixesRemoved)
+		routesRemoved += state.routesRemoved
 	}
-	if prefixesRemoved > 0 {
+
+	if prefixesRemoved >= (tree.Size() >> 2) {
+		// Rebuild the tree excluding empty prefixes and publish it.
+		newTree := &bart.Fast[prefixRef]{}
+		for _, state := range states {
+			for _, entry := range state.prefixes {
+				if _, hasRoutes := r.shards[entry.ref.idx.shardIdx()].routes[makeRouteKey(entry.ref.idx, 0)]; hasRoutes {
+					newTree.Insert(entry.prefix, entry.ref)
+				}
+			}
+		}
+		r.tree.Store(newTree)
+	} else if prefixesRemoved > 0 {
+		// Remove empty prefixes from the tree and publish it.
+		tx := tree.Txn()
+		for _, state := range states {
+			for _, prefix := range state.prefixesRemoved {
+				tx.Delete(prefix)
+			}
+		}
 		r.tree.Store(tx.Commit())
 	}
 
