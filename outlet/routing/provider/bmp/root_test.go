@@ -372,10 +372,10 @@ func TestBMP(t *testing.T) {
 		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 	})
 
-	t.Run("init, peers up, eor, reach NLRI, 1 peer down", func(t *testing.T) {
+	t.Run("init, peers up, eor, reach NLRI, 1 peer down, connection down", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
-		p, _ := NewMock(t, r, config)
+		p, mockClock := NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -384,6 +384,8 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-eor.pcap")
 		send(t, conn, "bmp-reach.pcap")
 		send(t, conn, "bmp-peer-down.pcap")
+		time.Sleep(20 * time.Millisecond)
+		mockClock.Add(time.Minute) // process deferred peer removals
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "1",
@@ -401,8 +403,9 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "1",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "7",
 			`removed_peers_total{exporter="127.0.0.1"}`:                                   "1",
+			`locked_duration_seconds_count{reason="peer-removal"}`:                        "1",
 		}
-		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration_seconds{", "-locked_duration_seconds_sum", "-buffer_size", "-message_queue")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("2001:db8::3"): {
@@ -425,6 +428,26 @@ func TestBMP(t *testing.T) {
 			},
 		}
 		gotRIB := dumpRIB(t, p)
+		if diff := helpers.Diff(gotRIB, expectedRIB); diff != "" {
+			t.Errorf("RIB (-got, +want):\n%s", diff)
+		}
+
+		// Closing the connection marks the three remaining peers as stale.
+		// They should all be removed at once, increasing the removed_peers_total metric by three,
+		// but locked_duration_seconds_count{reason="peer-removal"} only by one.
+		conn.Close()
+		time.Sleep(20 * time.Millisecond)
+		mockClock.Add(time.Hour)
+		expectedMetrics = map[string]string{
+			`peers{exporter="127.0.0.1"}`:                          "0",
+			`routes{exporter="127.0.0.1"}`:                         "0",
+			`removed_peers_total{exporter="127.0.0.1"}`:            "4",
+			`locked_duration_seconds_count{reason="peer-removal"}`: "2",
+		}
+		waitForMetrics(t, r, expectedMetrics, "peers", "routes", "removed_peers_total", "locked_duration_seconds_count")
+
+		expectedRIB = map[netip.Addr][]string{}
+		gotRIB = dumpRIB(t, p)
 		if diff := helpers.Diff(gotRIB, expectedRIB); diff != "" {
 			t.Errorf("RIB (-got, +want):\n%s", diff)
 		}
@@ -1528,10 +1551,11 @@ func TestPeerRemovalLockedDuration(t *testing.T) {
 	go func() {
 		defer close(done)
 		p.mu.Lock()
-		defer p.mu.Unlock()
 		for pkey := range p.peers {
 			p.removePeer(pkey, "test")
 		}
+		p.mu.Unlock()   // removePeers locks the mutex itself
+		p.removePeers() // skip the delay for batching
 	}()
 
 	// Wait for the flush to start.
@@ -1547,7 +1571,7 @@ func TestPeerRemovalLockedDuration(t *testing.T) {
 	last.mu.Unlock()
 	<-done
 	if !started {
-		t.Fatal("removePeer() did not start to flush the peer")
+		t.Fatal("removePeers() did not start to flush the peers")
 	}
 
 	gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_",
