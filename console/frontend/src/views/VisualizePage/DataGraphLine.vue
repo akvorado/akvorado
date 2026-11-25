@@ -25,13 +25,16 @@ import {
   useTimeSeriesGraph,
   graphic,
   rowName,
+  seriesId,
   type ECOption,
 } from "./useTimeSeriesGraph";
 
 const props = defineProps<{
   data: GraphLineHandlerResult;
   highlight: number | null;
+  hiddenSeries?: number[];
 }>();
+const isHidden = (idx: number) => !!props.hiddenSeries?.includes(idx);
 const emit = defineEmits<{
   "update:timeRange": [range: [Date, Date]];
   select: [selection: RowSelection];
@@ -46,8 +49,8 @@ const selectSerie = (params: unknown) => {
   };
   // Series IDs are "row-<index>", as some rows do not get a series.
   const series = graph.value.series as LineSeriesOption[] | undefined;
-  const seriesId = String(series?.[seriesIndex ?? -1]?.id ?? "");
-  const idx = Number(seriesId.replace(/^row-/, "") || NaN);
+  const id = String(series?.[seriesIndex ?? -1]?.id ?? "");
+  const idx = Number(id.replace(/^row-/, "") || NaN);
   const data = props.data;
   if (!event || isNaN(idx) || !data.rows[idx]) return;
   // The previous period and the "Other" rows cannot be filtered on.
@@ -80,8 +83,10 @@ const graph = computed((): ECOption => {
         ),
       ];
       if (data.graphType === "stacked100") {
-        // Normalize values between 0 and 1 (or -1 and 0)
-        const [, ...values] = result;
+        // Normalize values between 0 and 1 (or -1 and 0), without the
+        // hidden series.
+        const [, ...all] = result;
+        const values = all.map((v, idx) => (isHidden(idx) ? 0 : v));
         const positiveSum = values.reduce(
           (prev, cur) => (cur > 0 ? prev + cur : prev),
           0,
@@ -232,11 +237,11 @@ const graph = computed((): ECOption => {
         .map((row, idx) => {
           const isOther = row.some((name) => name === "Other"),
             color = isOther ? dataColorGrey : dataColor;
-          if (data.graphType === "lines" && isOther) {
+          if ((data.graphType === "lines" && isOther) || isHidden(idx)) {
             return undefined;
           }
           let serie: LineSeriesOption = {
-            id: `row-${idx}`,
+            id: seriesId(idx),
             type: "line",
             symbol: "none",
             triggerLineEvent: true,
@@ -380,7 +385,7 @@ const graph = computed((): ECOption => {
       series: data.rows
         .map((row, idx) => {
           const serie: LineSeriesOption = {
-            id: `row-${idx}`,
+            id: seriesId(idx),
             type: "line",
             symbol: "none",
             triggerLineEvent: true,
@@ -414,7 +419,7 @@ const graph = computed((): ECOption => {
           };
           return serie;
         })
-        .filter((s) => s.xAxisIndex! >= 0),
+        .filter((s, idx) => s.xAxisIndex! >= 0 && !isHidden(idx)),
     };
   }
   return {};
