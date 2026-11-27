@@ -10,6 +10,10 @@ identified with a specific icon:
 - 🩹: bug fix
 - 🌱: miscellaneous change
 
+## Unreleased
+
+- 🌱 *docker*: update Traefik to 3.8
+
 ## 2026.11.0-beta.1 - 2026-11-27
 
 This beta release is published to be deployed on `demo.akvorado.net`.
