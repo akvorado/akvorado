@@ -126,11 +126,11 @@ func (w *worker) processIncomingFlow(ctx context.Context, data []byte) error {
 		}
 		switch status {
 		case clickhouse.WorkerStatusOverloaded:
-			w.scaleRequestChan <- kafkainput.ScaleIncrease
+			w.requestScale(kafkainput.ScaleIncrease)
 		case clickhouse.WorkerStatusUnderloaded:
-			w.scaleRequestChan <- kafkainput.ScaleDecrease
+			w.requestScale(kafkainput.ScaleDecrease)
 		case clickhouse.WorkerStatusSteady:
-			w.scaleRequestChan <- kafkainput.ScaleSteady
+			w.requestScale(kafkainput.ScaleSteady)
 		}
 	}
 
@@ -143,4 +143,13 @@ func (w *worker) processIncomingFlow(ctx context.Context, data []byte) error {
 	}
 
 	return nil
+}
+
+// requestScale sends a scale request to the scaler. Requests are dropped when
+// the scaler is busy.
+func (w *worker) requestScale(request kafkainput.ScaleRequest) {
+	select {
+	case w.scaleRequestChan <- request:
+	default:
+	}
 }

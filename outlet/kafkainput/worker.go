@@ -48,6 +48,9 @@ func (c *realComponent) newClient(i int) (*kgo.Client, error) {
 func (c *realComponent) startOneWorker() error {
 	c.workerMu.Lock()
 	defer c.workerMu.Unlock()
+	if c.workersStopped {
+		return nil
+	}
 
 	// New consumer
 	i := len(c.workers)
@@ -119,6 +122,9 @@ func (c *realComponent) startOneWorker() error {
 func (c *realComponent) stopOneWorker() {
 	c.workerMu.Lock()
 	defer c.workerMu.Unlock()
+	if c.workersStopped {
+		return
+	}
 	i := len(c.workers) - 1
 	worker := c.workers[i]
 	worker.stop()

@@ -12,6 +12,7 @@ identified with a specific icon:
 
 ## Unreleased
 
+- 🩹 *outlet*: fix a hang on shutdown when workers request scaling
 - 🌱 *docker*: update Traefik to 3.8
 
 ## 2026.11.0-beta.1 - 2026-11-27

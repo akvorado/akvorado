@@ -43,6 +43,7 @@ type realComponent struct {
 
 	workerMu          sync.Mutex
 	workers           []worker
+	workersStopped    bool
 	workerBuilder     WorkerBuilderFunc
 	workerRequestChan chan<- ScaleRequest
 	metrics           metrics
@@ -176,6 +177,7 @@ func (c *realComponent) StartWorkers(workerBuilder WorkerBuilderFunc) error {
 func (c *realComponent) StopWorkers() {
 	c.workerMu.Lock()
 	defer c.workerMu.Unlock()
+	c.workersStopped = true
 	for _, worker := range c.workers {
 		worker.stop()
 	}
