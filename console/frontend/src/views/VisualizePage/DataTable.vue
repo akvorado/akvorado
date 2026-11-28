@@ -36,11 +36,10 @@
           <tr>
             <th
               scope="col"
-              :class="{ 'px-6 py-2': table.rows.some((r) => r.color) }"
+              :class="{
+                'px-6 py-2': table.rows.some((r) => r.color || r.filterable),
+              }"
             ></th>
-            <th scope="col" class="print:hidden">
-              <span class="sr-only">Actions</span>
-            </th>
             <th
               v-for="column in table.columns"
               :key="column.name"
@@ -61,8 +60,12 @@
             @pointerleave="highlight(null)"
           >
             <th scope="row">
-              <div v-if="row.color" class="px-6 py-2 text-right font-medium">
+              <div
+                v-if="row.color || row.filterable"
+                class="flex items-center justify-end gap-1 px-6 py-2 font-medium"
+              >
                 <div
+                  v-if="row.color"
                   class="w-5 cursor-pointer rounded"
                   :style="{
                     backgroundColor: row.color,
@@ -71,20 +74,18 @@
                 >
                   &nbsp;
                 </div>
+                <button
+                  v-if="row.filterable"
+                  type="button"
+                  title="Filter on this row"
+                  aria-haspopup="menu"
+                  class="h-5 cursor-pointer rounded text-gray-400 hover:bg-gray-200 hover:text-gray-700 print:hidden dark:hover:bg-gray-600 dark:hover:text-gray-100"
+                  @click="selectRow(row.dimensions, $event)"
+                >
+                  <DotsVerticalIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
               </div>
             </th>
-            <td class="whitespace-nowrap py-2 print:hidden">
-              <button
-                v-if="row.filterable"
-                type="button"
-                title="Filter on this row"
-                aria-haspopup="menu"
-                class="cursor-pointer rounded p-1 text-gray-400 hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-gray-600 dark:hover:text-gray-100"
-                @click="selectRow(row.dimensions, $event)"
-              >
-                <DotsVerticalIcon class="h-4 w-4" aria-hidden="true" />
-              </button>
-            </td>
             <td
               v-for="(value, idx) in row.values"
               :key="idx"
