@@ -310,15 +310,12 @@ Prefix "IP prefix" ← [0-9A-Fa-f:.]+ "/" [0-9]+ !IdentStart {
   return net, nil
 }
 
-MAC "MAC address" ← [0-9A-Fa-f:.]+ !IdentStart {
-  hw, err := net.ParseMAC(string(c.text))
-  if err != nil {
+MAC "MAC address" ← [0-9A-Fa-f:.]+ ("-" [0-9A-Fa-f]+)* !IdentStart {
+  mac, ok := parseMAC(string(c.text))
+  if !ok {
     return "", errors.New("expecting a MAC address")
   }
-  if len(hw) != 6 {
-    return "", errors.New("expecting a 6-byte MAC address")
-  }
-  return hw.String(), nil
+  return mac, nil
 }
 ListMAC "list of MAC addresses" ←
    head:MAC _ ',' _ tail:ListMAC { return append([]any{head}, toSlice(tail)...), nil }

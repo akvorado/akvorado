@@ -119,6 +119,21 @@ Filter(LineComment, LineComment,
  Column, Operator, Value(Literal), LineComment
  And, Column, Operator, Value(Literal), LineComment)
 
+# MAC address with hyphens
+SrcMAC = 00-11-22-33-44-55
+==>
+Filter(Column, Operator, Value(Literal))
+
+# MAC address with hyphens and a comment
+SrcMAC = 0011-2233-4455-- comment
+==>
+Filter(Column, Operator, Value(Literal), LineComment)
+
+# List of MAC addresses
+SrcMAC IN (001122-334455, 001122334455)
+==>
+Filter(Column, Operator, Value(ValueLParen, ListOfValues(ListOfValues(Literal), ValueComma, Literal), ValueRParen))
+
 # DstCommunities
 DstCommunities = 65000:100
 ==>

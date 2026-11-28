@@ -250,6 +250,38 @@ func protocolName(database string, proto sb.Expr) sb.Expr {
 		proto, sb.String("???"))
 }
 
+// parseMAC parses a 48-bit MAC address in one of the formats used by network
+// devices and returns it as colon-separated octets.
+func parseMAC(input string) (string, bool) {
+	sep := strings.IndexAny(input, ":-.")
+	groups := []string{input}
+	if sep != -1 {
+		groups = strings.Split(input, input[sep:sep+1])
+	}
+	size := len(groups[0])
+	if size%2 != 0 || size*len(groups) != 12 {
+		return "", false
+	}
+	var digits strings.Builder
+	for _, group := range groups {
+		if len(group) != size {
+			return "", false
+		}
+		for _, r := range group {
+			if !strings.ContainsRune("0123456789abcdefABCDEF", r) {
+				return "", false
+			}
+		}
+		digits.WriteString(strings.ToLower(group))
+	}
+	hex := digits.String()
+	octets := make([]string, 6)
+	for i := range octets {
+		octets[i] = hex[2*i : 2*i+2]
+	}
+	return strings.Join(octets, ":"), true
+}
+
 // macToNum turns a MAC address into its numeric form.
 func macToNum(mac any) sb.Expr {
 	return sb.Function("MACStringToNum", sb.String(toString(mac)))

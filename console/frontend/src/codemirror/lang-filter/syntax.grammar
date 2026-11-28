@@ -45,7 +45,8 @@ ListOfValues {
     '"' (![\\\n"] | "\\" _)* '"'? |
     "'" (![\\\n'] | "\\" _)* "'"?
   }
-  Literal { (std.digit | std.asciiLetter | $[.:/])+ }
+  Literal { literalChar+ ("-" literalChar+)* }
+  literalChar { std.digit | std.asciiLetter | $[.:/] }
   ValueLParen { "(" }
   ValueRParen { ")" }
   ValueComma { "," }
