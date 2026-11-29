@@ -32,7 +32,7 @@ jobs:
           else
             echo "should_run=false" >> $GITHUB_OUTPUT
           fi
-      - uses: cachix/install-nix-action@v31.11.3
+      - uses: cachix/install-nix-action@v31.11.5
         if: github.event_name != 'schedule' || steps.check-changes.outputs.should_run == 'true'
       - name: Update dependency hashes
         if: github.event_name != 'schedule' || steps.check-changes.outputs.should_run == 'true'
