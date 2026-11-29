@@ -24,7 +24,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-go@v7.0.0
+    - uses: actions/setup-go@v7.1.0
       if: ${{ inputs.setup-go == 'true' }}
       id: go-setup
       with:
