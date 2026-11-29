@@ -12,6 +12,7 @@ identified with a specific icon:
 
 ## Unreleased
 
+- ✨ *console*: add a menu to filter a specific row and drill down
 - 🩹 *outlet*: fix a hang on shutdown when workers request scaling
 - 🌱 *console*: accept more MAC address formats in filters
 - 🌱 *docker*: update Traefik to 3.8
