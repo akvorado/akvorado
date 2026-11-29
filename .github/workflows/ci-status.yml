@@ -29,11 +29,10 @@ jobs:
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           URL: ${{ github.event.workflow_run.html_url }}
         run: |
-          if [ "$CONCLUSION" = success ]; then
-            state=success
-          else
-            state=failure
-          fi
+          case "$CONCLUSION" in
+            success) state=success ;;
+            *)       state=failure ;;
+          esac
           gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
             -f state="$state" \
             -f context="CI OK" \
