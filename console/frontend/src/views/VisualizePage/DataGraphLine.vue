@@ -42,15 +42,19 @@ const emit = defineEmits<{
 
 const { isDark } = inject(ThemeKey)!;
 
+// Series IDs are "row-<index>", as some rows do not get a series.
+const rowIndex = (seriesIndex: number | undefined) => {
+  const series = graph.value.series as LineSeriesOption[] | undefined;
+  const id = String(series?.[seriesIndex ?? -1]?.id ?? "");
+  return Number(id.replace(/^row-/, "") || NaN);
+};
+
 const selectSerie = (params: unknown) => {
   const { seriesIndex, event } = params as {
     seriesIndex?: number;
     event?: { event: MouseEvent };
   };
-  // Series IDs are "row-<index>", as some rows do not get a series.
-  const series = graph.value.series as LineSeriesOption[] | undefined;
-  const id = String(series?.[seriesIndex ?? -1]?.id ?? "");
-  const idx = Number(id.replace(/^row-/, "") || NaN);
+  const idx = rowIndex(seriesIndex);
   const data = props.data;
   if (!event || isNaN(idx) || !data.rows[idx]) return;
   // The previous period and the "Other" rows cannot be filtered on.
@@ -167,8 +171,9 @@ const graph = computed((): ECOption => {
           down: number;
         }[] = [];
         (params as TooltipCallbackDataParams[]).forEach((param) => {
-          if (param.seriesIndex === undefined) return;
-          const axis = data.axis[param.seriesIndex];
+          const row = rowIndex(param.seriesIndex);
+          if (isNaN(row)) return;
+          const axis = data.axis[row];
           const seriesName = [1, 2].includes(axis)
             ? param.seriesName
             : data["axis-names"][axis];
@@ -187,7 +192,7 @@ const graph = computed((): ECOption => {
           }
           // We need to find the origin value in data.points, notably when using
           // stacked100.
-          const val = data.points[param.seriesIndex][param.dataIndex];
+          const val = data.points[row][param.dataIndex];
           if (axis % 2 == 1) table[idx].up = val;
           else table[idx].down = val;
         });
@@ -323,6 +328,12 @@ const graph = computed((): ECOption => {
       ),
       uniqRowIndex = (row: string[]) =>
         findIndex(uniqRows, (orow) => isEqual(row, orow)),
+      // Each visible row gets a cell, while colors stay attached to rows.
+      cells = uniqRows.filter((row) =>
+        data.rows.some((orow, idx) => !isHidden(idx) && isEqual(row, orow)),
+      ),
+      cellIndex = (row: string[]) =>
+        findIndex(cells, (orow) => isEqual(row, orow)),
       otherIndexes = data.rows
         .map((row, idx) => (row.some((name) => name === "Other") ? idx : -1))
         .filter((idx) => idx >= 0),
@@ -337,19 +348,19 @@ const graph = computed((): ECOption => {
         ),
       maxY = somethingY(Math.max),
       minY = somethingY(Math.min);
-    let rowNumber = Math.ceil(Math.sqrt(uniqRows.length));
+    let rowNumber = Math.ceil(Math.sqrt(cells.length));
     const colNumber = rowNumber;
-    if ((rowNumber - 1) * colNumber >= uniqRows.length) {
+    if ((rowNumber - 1) * colNumber >= cells.length) {
       rowNumber--;
     }
-    const positions = uniqRows.map((_, idx) => ({
+    const positions = cells.map((_, idx) => ({
       left: ((idx % colNumber) / colNumber) * 100,
       top: (Math.floor(idx / colNumber) / rowNumber) * 100,
       width: (1 / colNumber) * 100,
       height: (1 / rowNumber) * 100,
     }));
     return {
-      title: uniqRows.map((_, idx) => ({
+      title: cells.map((row, idx) => ({
         textAlign: "left",
         textStyle: {
           fontSize: 12,
@@ -357,11 +368,13 @@ const graph = computed((): ECOption => {
           textBorderWidth: 1,
           textBorderColor: isDark.value ? "#000a" : "#fffa",
         },
-        text: dataset.dimensions[idx + 1],
+        text: dataset.dimensions[
+          findIndex(data.rows, (orow) => isEqual(row, orow)) + 1
+        ],
         bottom: 100 - positions[idx].top - positions[idx].height - 0.5 + "%",
         left: positions[idx].left + 0.25 + "%",
       })),
-      grid: uniqRows.map((_, idx) => ({
+      grid: cells.map((_, idx) => ({
         show: true,
         borderWidth: 0,
         left: positions[idx].left + 0.25 + "%",
@@ -369,12 +382,12 @@ const graph = computed((): ECOption => {
         width: positions[idx].width - 0.5 + "%",
         height: positions[idx].height - 0.5 + "%",
       })),
-      xAxis: uniqRows.map((_, idx) => ({
+      xAxis: cells.map((_, idx) => ({
         ...xAxis,
         gridIndex: idx,
         show: false,
       })),
-      yAxis: uniqRows.map((_, idx) => ({
+      yAxis: cells.map((_, idx) => ({
         ...yAxis,
         max: maxY,
         min: data.bidirectional ? minY : 0,
@@ -389,8 +402,8 @@ const graph = computed((): ECOption => {
             type: "line",
             symbol: "none",
             triggerLineEvent: true,
-            xAxisIndex: uniqRowIndex(row),
-            yAxisIndex: uniqRowIndex(row),
+            xAxisIndex: cellIndex(row),
+            yAxisIndex: cellIndex(row),
             itemStyle: {
               color: dataColor(uniqRowIndex(row), false, theme),
             },

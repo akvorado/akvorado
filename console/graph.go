@@ -46,7 +46,7 @@ func reverseUnits(units string) string {
 
 // axisShares returns, for each row, its percentage of the sum of the rows of
 // the same axis, rounded to two decimals.
-func axisShares(values []int, axis []int) []float64 {
+func axisShares(values, axis []int) []float64 {
 	sums := map[int]int{}
 	for i, v := range values {
 		sums[axis[i]] += v

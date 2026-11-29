@@ -3,38 +3,26 @@
 
 <template>
   <div>
+    <!-- Axis selection -->
     <div
-      class="flex items-end justify-between border-b border-gray-200 text-center text-sm font-medium text-gray-500 dark:border-gray-700 dark:text-gray-400"
-      :class="{ 'print:hidden': !axes || axes.length <= 1 }"
+      v-if="axes && axes.length > 1"
+      class="border-b border-gray-200 text-center text-sm font-medium text-gray-500 dark:border-gray-700 dark:text-gray-400"
     >
-      <!-- Axis selection -->
       <ul class="flex flex-wrap">
-        <template v-if="axes && axes.length > 1">
-          <li v-for="{ id: axis, name } in axes" :key="axis" class="mr-2">
-            <button
-              class="pointer-cursor inline-block rounded-t-lg border-b-2 border-transparent p-4 hover:border-gray-300 hover:text-gray-600 dark:hover:text-gray-300"
-              :class="{
-                'active border-blue-600 text-blue-600 dark:border-blue-500 dark:text-blue-500':
-                  displayedAxis === axis,
-              }"
-              :aria-current="displayedAxis === axis ? 'page' : undefined"
-              @click="selectedAxis = axis"
-            >
-              {{ name }}
-            </button>
-          </li>
-        </template>
+        <li v-for="{ id: axis, name } in axes" :key="axis" class="mr-2">
+          <button
+            class="pointer-cursor inline-block rounded-t-lg border-b-2 border-transparent p-4 hover:border-gray-300 hover:text-gray-600 dark:hover:text-gray-300"
+            :class="{
+              'active border-blue-600 text-blue-600 dark:border-blue-500 dark:text-blue-500':
+                displayedAxis === axis,
+            }"
+            :aria-current="displayedAxis === axis ? 'page' : undefined"
+            @click="selectedAxis = axis"
+          >
+            {{ name }}
+          </button>
+        </li>
       </ul>
-      <button
-        v-if="table"
-        type="button"
-        title="Download the table as CSV"
-        class="mb-1 flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-xs hover:bg-gray-200 hover:text-gray-700 print:hidden dark:hover:bg-gray-700 dark:hover:text-gray-200"
-        @click="downloadCSV"
-      >
-        <DownloadIcon class="h-4 w-4" aria-hidden="true" />
-        CSV
-      </button>
     </div>
     <!-- Table -->
     <div
@@ -46,12 +34,16 @@
       >
         <thead class="bg-gray-50 text-xs uppercase dark:bg-gray-700">
           <tr>
-            <th
-              scope="col"
-              :class="{
-                'px-6 py-2': table.rows.some((r) => r.color || r.filterable),
-              }"
-            ></th>
+            <th scope="col" class="px-6 py-2 text-right">
+              <button
+                type="button"
+                title="Download the table as CSV"
+                class="h-4 cursor-pointer rounded align-top hover:bg-gray-200 hover:text-gray-900 print:hidden dark:hover:bg-gray-600 dark:hover:text-white"
+                @click="downloadCSV"
+              >
+                <DownloadIcon class="h-4 w-4" aria-hidden="true" />
+              </button>
+            </th>
             <th
               v-for="(column, idx) in table.columns"
               :key="column.name"
@@ -68,7 +60,7 @@
             >
               <button
                 type="button"
-                class="inline-flex cursor-pointer items-center gap-1 uppercase hover:text-gray-900 dark:hover:text-white"
+                class="inline-flex cursor-pointer items-center gap-1 align-top uppercase hover:text-gray-900 dark:hover:text-white"
                 :title="`Sort by ${column.name}`"
                 @click="toggleSort(idx)"
               >
