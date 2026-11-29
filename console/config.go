@@ -38,6 +38,8 @@ type Configuration struct {
 	DimensionsLimit int `validate:"min=10"`
 	// Branding enables some branding on the console
 	Branding bool
+	// MinimumInterval is the smallest interval between two points of a graph.
+	MinimumInterval time.Duration `validate:"min=0s"`
 	// CacheTTL tells how long to keep the most costly requests in cache.
 	CacheTTL time.Duration `validate:"min=5s"`
 	// Authorization defines what an authenticated user is allowed to see.

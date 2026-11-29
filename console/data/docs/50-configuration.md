@@ -1368,6 +1368,10 @@ The console itself accepts the following keys:
    language](52-console.md#filter-language).
  - `homepage-graph-timerange` sets the time range to use for the graph on the
    homepage. It defaults to 24 hours.
+ - `minimum-interval` sets the minimum interval between two points of a graph.
+   Set it to the reporting interval of exporters sending all their long-lived
+   flows at once, to avoid spikes on short time ranges. It defaults to 0 (no
+   minimum).
  - `dimensions-limit` to set the upper limit of the number of returned dimensions
  - `cache-ttl` sets the time costly requests are kept in cache
  - `authorization` restricts what an authenticated user can see. See

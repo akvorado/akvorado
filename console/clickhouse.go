@@ -304,7 +304,7 @@ func intervalOffset(start time.Time, interval uint64) uint64 {
 
 func (c *Component) computeTableAndInterval(ctx context.Context, input inputContext) (string, time.Duration, time.Duration) {
 	targetInterval := time.Duration(uint64(input.End.Sub(input.Start)) / uint64(input.Points))
-	targetInterval = max(targetInterval, time.Second)
+	targetInterval = max(targetInterval, time.Second, c.config.MinimumInterval)
 
 	// Select table
 	if input.MainTableRequired {

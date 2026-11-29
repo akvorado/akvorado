@@ -15,6 +15,7 @@ identified with a specific icon:
 - ✨ *console*: add a menu to filter a specific row and drill down
 - 🩹 *outlet*: fix a hang on shutdown when workers request scaling
 - 🌱 *console*: accept more MAC address formats in filters
+- 🌱 *console*: add `minimum-interval` to set the minimum interval between two points of a graph
 - 🌱 *docker*: update Traefik to 3.8
 
 ## 2026.11.0-beta.1 - 2026-11-27

@@ -472,3 +472,61 @@ func TestComputeBestTableAndInterval(t *testing.T) {
 		})
 	}
 }
+
+func TestMinimumInterval(t *testing.T) {
+	tables := []flowsTable{
+		{"flows", 0, time.Date(2022, 4, 8, 12, 45, 10, 0, time.UTC)},
+		{"flows_1m0s", time.Minute, time.Date(2022, 4, 8, 12, 45, 10, 0, time.UTC)},
+		{"flows_5m0s", 5 * time.Minute, time.Date(2022, 4, 8, 12, 45, 10, 0, time.UTC)},
+	}
+	cases := []struct {
+		Description     string
+		MinimumInterval time.Duration
+		Duration        time.Duration
+		Expected        tableIntervalOutput
+	}{
+		{
+			Description: "1 hour, no minimum",
+			Duration:    time.Hour,
+			Expected:    tableIntervalOutput{Table: "flows", Interval: 18},
+		}, {
+			Description:     "1 hour, 1 minute minimum",
+			MinimumInterval: time.Minute,
+			Duration:        time.Hour,
+			Expected:        tableIntervalOutput{Table: "flows_1m0s", Interval: 60},
+		}, {
+			Description: "24 hours, no minimum",
+			Duration:    24 * time.Hour,
+			Expected:    tableIntervalOutput{Table: "flows_5m0s", Interval: 300},
+		}, {
+			Description:     "24 hours, 1 minute minimum",
+			MinimumInterval: time.Minute,
+			Duration:        24 * time.Hour,
+			Expected:        tableIntervalOutput{Table: "flows_5m0s", Interval: 300},
+		}, {
+			Description:     "24 hours, 10 minutes minimum",
+			MinimumInterval: 10 * time.Minute,
+			Duration:        24 * time.Hour,
+			Expected:        tableIntervalOutput{Table: "flows_5m0s", Interval: 600},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.Description, func(t *testing.T) {
+			config := DefaultConfiguration()
+			config.MinimumInterval = tc.MinimumInterval
+			c, _, _, _ := NewMock(t, config)
+			ctx := contextWithFlowsTables(t.Context(), tables)
+			start := time.Date(2022, 4, 10, 15, 45, 10, 0, time.UTC)
+			r := c.resolve(ctx, inputContext{
+				Start:  start,
+				End:    start.Add(tc.Duration),
+				Points: 200,
+			})
+			got := tableIntervalOutput{Table: r.Table, Interval: r.Interval}
+			if diff := helpers.Diff(got, tc.Expected); diff != "" {
+				t.Fatalf("resolve() (-got, +want):\n%s", diff)
+			}
+		})
+	}
+}
