@@ -36,7 +36,9 @@
           <tr>
             <th
               scope="col"
-              :class="{ 'px-6 py-2': table.rows.some((r) => r.color) }"
+              :class="{
+                'px-6 py-2': table.rows.some((r) => r.color || r.filterable),
+              }"
             ></th>
             <th
               v-for="column in table.columns"
@@ -58,8 +60,12 @@
             @pointerleave="highlight(null)"
           >
             <th scope="row">
-              <div v-if="row.color" class="px-6 py-2 text-right font-medium">
+              <div
+                v-if="row.color || row.filterable"
+                class="flex items-center justify-end gap-1 px-6 py-2 font-medium"
+              >
                 <div
+                  v-if="row.color"
                   class="w-5 cursor-pointer rounded"
                   :style="{
                     backgroundColor: row.color,
@@ -68,6 +74,16 @@
                 >
                   &nbsp;
                 </div>
+                <button
+                  v-if="row.filterable"
+                  type="button"
+                  title="Filter on this row"
+                  aria-haspopup="menu"
+                  class="h-5 cursor-pointer rounded text-gray-400 hover:bg-gray-200 hover:text-gray-700 print:hidden dark:hover:bg-gray-600 dark:hover:text-gray-100"
+                  @click="selectRow(row.dimensions, $event)"
+                >
+                  <DotsVerticalIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
               </div>
             </th>
             <td
@@ -87,11 +103,13 @@
 
 <script lang="ts" setup>
 import { computed, inject, ref } from "vue";
+import { DotsVerticalIcon } from "@heroicons/vue/solid";
 import { uniqWith, isEqual, findIndex, takeWhile, toPairs } from "lodash-es";
 import { formatXps, dataColor, dataColorGrey, reverseDimension } from "@/utils";
 import { ThemeKey } from "@/components/ThemeProvider.vue";
 import { ServerConfigKey } from "@/components/ServerConfigProvider.vue";
 import type { GraphLineHandlerResult, GraphSankeyHandlerResult } from ".";
+import type { RowSelection } from "./RowActionsMenu.vue";
 const { isDark } = inject(ThemeKey)!;
 const serverConfiguration = inject(ServerConfigKey)!;
 
@@ -100,7 +118,28 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   highlighted: [index: number | null];
+  select: [selection: RowSelection];
 }>();
+
+const selectRow = (values: string[], event: MouseEvent) => {
+  const { left, top, bottom } = (
+    event.currentTarget as HTMLElement
+  ).getBoundingClientRect();
+  // The menu opens below the button, or above it in the lower half.
+  const y = top > window.innerHeight / 2 ? top : bottom;
+  // The reverse axis displays reversed dimensions, but the filter applies to
+  // the forward direction.
+  emit("select", {
+    dimensions: props.data?.dimensions ?? [],
+    values,
+    x: left,
+    y,
+  });
+};
+// "Other" folds everything outside the top values: it cannot be expressed as a
+// filter.
+const isFilterable = (row: string[]) =>
+  row.length > 0 && !row.includes("Other");
 
 const highlight = (index: number | null) => {
   if (
@@ -150,6 +189,8 @@ const table = computed(
     columns: { name: string; classNames?: string }[];
     rows: {
       values: { value: string; classNames?: string }[];
+      dimensions: string[];
+      filterable: boolean;
       color?: string;
     }[];
   } | null => {
@@ -196,6 +237,8 @@ const table = computed(
                 ? dataColorGrey
                 : dataColor;
               return {
+                dimensions: row,
+                filterable: isFilterable(row),
                 values: [
                   // Dimensions
                   ...row.map((r) => ({ value: r })),
@@ -239,6 +282,8 @@ const table = computed(
         ],
         rows: data.rows
           ?.map((row, idx) => ({
+            dimensions: row,
+            filterable: isFilterable(row),
             values: [
               // Dimensions
               ...row.map((r) => ({ value: r })),
