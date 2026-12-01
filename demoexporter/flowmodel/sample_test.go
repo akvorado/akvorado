@@ -119,14 +119,14 @@ func TestHourMix(t *testing.T) {
 	}{
 		// Friday, 15:00 to 16:00 UTC.
 		{time.Date(2022, 3, 18, 15, 30, 0, 0, time.UTC), 135, 136, 0},
-		{time.Date(2022, 3, 18, 15, 45, 0, 0, time.UTC), 135, 136, 0.25},
-		{time.Date(2022, 3, 18, 15, 15, 0, 0, time.UTC), 135, 134, 0.25},
+		{time.Date(2022, 3, 18, 15, 45, 0, 0, time.UTC), 135, 136, 0.15625},
+		{time.Date(2022, 3, 18, 15, 15, 0, 0, time.UTC), 135, 134, 0.15625},
 		{time.Date(2022, 3, 18, 16, 0, 0, 0, time.UTC), 136, 135, 0.5},
 		// 17:15 CET is 16:15 UTC.
-		{time.Date(2022, 3, 18, 17, 15, 0, 0, time.FixedZone("CET", 3600)), 136, 135, 0.25},
+		{time.Date(2022, 3, 18, 17, 15, 0, 0, time.FixedZone("CET", 3600)), 136, 135, 0.15625},
 		// Around the end of the week.
 		{time.Date(2022, 3, 20, 0, 0, 0, 0, time.UTC), 0, 167, 0.5},
-		{time.Date(2022, 3, 19, 23, 45, 0, 0, time.UTC), 167, 0, 0.25},
+		{time.Date(2022, 3, 19, 23, 45, 0, 0, time.UTC), 167, 0, 0.15625},
 	}
 	for _, tc := range cases {
 		how, other, weight := hourMix(tc.Time)

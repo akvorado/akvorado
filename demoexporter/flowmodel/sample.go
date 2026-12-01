@@ -205,7 +205,8 @@ func hourMix(now time.Time) (how, other int, weight float64) {
 	if offset < 0 {
 		other = (how + hourOfWeekCount - 1) % hourOfWeekCount
 	}
-	return how, other, math.Abs(offset)
+	w := math.Abs(offset)
+	return how, other, w * w * (3 - 2*w)
 }
 
 // sampleFlow samples the tokens of one flow and turns them into a flow.
