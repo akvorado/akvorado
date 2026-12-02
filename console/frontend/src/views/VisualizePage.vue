@@ -97,10 +97,25 @@ const highlightedSerie = ref<number | null>(null);
 // not change, notably when the graph is refreshed.
 const hiddenSeries = ref<number[]>([]);
 const toggleSerie = (index: number) => {
-  if (highlightedSerie.value === index) highlightedSerie.value = null;
+  const data = fetchedData.value;
+  if (data === null) return;
+  // Both directions of a row are toggled together (axes 1 and 2, or 3 and 4).
+  const pair = (axis: number) => Math.ceil(axis / 2);
+  const indexes = data.rows
+    .map((_, idx) => idx)
+    .filter(
+      (idx) =>
+        pair(data.axis[idx]) === pair(data.axis[index]) &&
+        isEqual(data.rows[idx], data.rows[index]),
+    );
+  if (
+    highlightedSerie.value !== null &&
+    indexes.includes(highlightedSerie.value)
+  )
+    highlightedSerie.value = null;
   hiddenSeries.value = hiddenSeries.value.includes(index)
-    ? hiddenSeries.value.filter((i) => i !== index)
-    : [...hiddenSeries.value, index];
+    ? hiddenSeries.value.filter((i) => !indexes.includes(i))
+    : [...hiddenSeries.value, ...indexes];
 };
 
 const updateTimeRange = ([start, end]: [Date, Date]) => {
