@@ -13,6 +13,7 @@ identified with a specific icon:
 ## Unreleased
 
 - ✨ *console*: add a menu to filter a specific row and drill down
+- ✨ *console*: sort the data table, export it as CSV, hide series, and show the share of each row
 - 🩹 *outlet*: fix a hang on shutdown when workers request scaling
 - 🌱 *console*: accept more MAC address formats in filters
 - 🌱 *console*: add `minimum-interval` to set the minimum interval between two points of a graph

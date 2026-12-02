@@ -368,10 +368,10 @@ func (c *Component) graphLineHandlerFunc(w http.ResponseWriter, req *http.Reques
 		totalRows += len(rows[axis])
 	}
 
-	// Compute total (not applicable for percentage units)
-	computeTotal := !strings.HasSuffix(string(input.Units), "%")
+	// Totals and shares are not applicable for percentage units
+	summable := !strings.HasSuffix(string(input.Units), "%")
 	var intervalSeconds uint64
-	if computeTotal && len(output.Time) >= 2 {
+	if summable && len(output.Time) >= 2 {
 		intervalSeconds = uint64(output.Time[1].Sub(output.Time[0]).Seconds())
 	}
 
@@ -380,7 +380,7 @@ func (c *Component) graphLineHandlerFunc(w http.ResponseWriter, req *http.Reques
 	output.AxisNames = make(map[int]string)
 	output.Points = make([][]int, totalRows)
 	output.Average = make([]int, totalRows)
-	if computeTotal {
+	if summable {
 		output.Total = make([]int, totalRows)
 	}
 	output.Min = make([]int, totalRows)
@@ -396,7 +396,7 @@ func (c *Component) graphLineHandlerFunc(w http.ResponseWriter, req *http.Reques
 			output.Axis[i] = axis
 			output.Points[i] = points[axis][k]
 			output.Average[i] = int(sums[axis][k] / uint64(len(output.Time)))
-			if computeTotal {
+			if summable {
 				output.Total[i] = int(sums[axis][k] * intervalSeconds)
 			}
 
@@ -447,7 +447,7 @@ func (c *Component) graphLineHandlerFunc(w http.ResponseWriter, req *http.Reques
 		}
 	}
 
-	if computeTotal {
+	if summable {
 		output.Share = axisShares(output.Average, output.Axis)
 	}
 
