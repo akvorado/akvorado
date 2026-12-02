@@ -34,7 +34,7 @@
       >
         <thead class="bg-gray-50 text-xs uppercase dark:bg-gray-700">
           <tr>
-            <th scope="col" class="px-6 py-2 text-right">
+            <th scope="col" class="w-px py-2 pl-6">
               <button
                 type="button"
                 title="Download the table as CSV"
@@ -87,7 +87,7 @@
             <th scope="row">
               <div
                 v-if="row.color || row.filterable"
-                class="flex items-center justify-end gap-1 px-6 py-2 font-medium"
+                class="flex items-center gap-1 py-2 pl-6 font-medium"
               >
                 <button
                   v-if="row.color"
