@@ -10,25 +10,20 @@ identified with a specific icon:
 - 🩹: bug fix
 - 🌱: miscellaneous change
 
-## Unreleased
-
-- ✨ *console*: add a menu to filter a specific row and drill down
-- ✨ *console*: sort the data table, export it as CSV, hide series, and show the share of each row
-- 🩹 *outlet*: fix a hang on shutdown when workers request scaling
-- 🌱 *console*: accept more MAC address formats in filters
-- 🌱 *console*: add `minimum-interval` to set the minimum interval between two points of a graph
-- 🌱 *docker*: update Traefik to 3.8
-
-## 2026.11.0-beta.1 - 2026-11-27
-
-This beta release is published to be deployed on `demo.akvorado.net`.
+## 2026.12.0 - 2026-12-02
 
 - 💥 *demo-exporter*: replace the spec-based flow generation with a generative neural network
+- ✨ *console*: add a menu to filter a specific row and drill down
+- ✨ *console*: sort the data table, export it as CSV, hide series, and show the share of each row
 - ✨ *console*: add authorization rules to restrict the flows a user can see
+- 🩹 *outlet*: fix a hang on shutdown when workers request scaling
 - 🩹 *orchestrator*: do not recreate dictionaries when ClickHouse hides their URL or password
 - 🩹 *console*: do not offer to save an empty filter
-- 🌱 *docker*: update Grafana to 13.3
+- 🌱 *console*: accept more MAC address formats in filters
+- 🌱 *console*: add `minimum-interval` to set the minimum interval between two points of a graph
 - 🌱 *console*: complete TCP flags in filters
+- 🌱 *docker*: update Traefik to 3.8
+- 🌱 *docker*: update Grafana to 13.3
 - 🌱 *docs*: serve the documentation index on `/llms.txt`
 
 ## 2026.10.1 - 2026-10-25
