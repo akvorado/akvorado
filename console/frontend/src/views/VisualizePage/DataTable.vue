@@ -92,7 +92,7 @@
                 <button
                   v-if="row.color"
                   type="button"
-                  class="h-5 w-5 cursor-pointer rounded border-2"
+                  class="h-5 w-5 rounded border-2 enabled:cursor-pointer"
                   :style="{
                     backgroundColor: isHidden(row.index)
                       ? 'transparent'
@@ -101,11 +101,16 @@
                     printColorAdjust: 'exact',
                   }"
                   :title="
-                    isHidden(row.index)
-                      ? 'Show this series in the graph'
-                      : 'Hide this series in the graph'
+                    !row.toggleable
+                      ? undefined
+                      : isHidden(row.index)
+                        ? 'Show this series in the graph'
+                        : 'Hide this series in the graph'
                   "
-                  :aria-pressed="!isHidden(row.index)"
+                  :disabled="!row.toggleable"
+                  :aria-pressed="
+                    row.toggleable ? !isHidden(row.index) : undefined
+                  "
                   @click="emit('toggle', row.index)"
                 >
                   &nbsp;
@@ -188,8 +193,8 @@ const selectRow = (values: string[], event: MouseEvent) => {
 };
 // "Other" folds everything outside the top values: it cannot be expressed as a
 // filter.
-const isFilterable = (row: string[]) =>
-  row.length > 0 && !row.includes("Other");
+const isOther = (row: string[]) => row.includes("Other");
+const isFilterable = (row: string[]) => row.length > 0 && !isOther(row);
 
 const highlight = (index: number | null) => {
   if (
@@ -240,7 +245,10 @@ const table = computed(
       values: Cell[];
       dimensions: string[];
       filterable: boolean;
+      other: boolean;
       color?: string;
+      // Whether the row has a series in the graph that can be hidden.
+      toggleable?: boolean;
     }[];
   } | null => {
     const theme = isDark.value ? "dark" : "light";
@@ -265,12 +273,15 @@ const table = computed(
     }));
     const dimensionCells = (row: string[]): Cell[] =>
       row.map((r) => ({ value: r, raw: r }));
-    // The server does not compute shares for percentages.
-    const shareColumns = data.share
+    // The server does not compute shares for percentages. The previous period
+    // has only one row, so its share is not useful.
+    const withShare =
+      data.share !== undefined && (displayedAxis.value ?? 1) <= 2;
+    const shareColumns = withShare
       ? [{ name: "Share", unit: "%", classNames: "text-right" }]
       : [];
     const share = (idx: number): Cell[] =>
-      data.share
+      withShare && data.share
         ? [
             {
               value: `${data.share[idx].toFixed(1)}%`,
@@ -315,13 +326,13 @@ const table = computed(
         ],
         rows: data.rows
           .map((row, idx) => {
-            const color = row.some((name) => name === "Other")
-              ? dataColorGrey
-              : dataColor;
+            const other = isOther(row),
+              color = other ? dataColorGrey : dataColor;
             return {
               index: idx,
               dimensions: row,
               filterable: isFilterable(row),
+              other,
               values: [
                 ...dimensionCells(row),
                 ...[
@@ -346,6 +357,8 @@ const table = computed(
                 data.graphType === "heatmap"
                   ? undefined
                   : color(uniqRowIndex(row), false, theme),
+              // In "lines" mode, "Other" is not displayed.
+              toggleable: !(data.graphType === "lines" && other),
             };
           })
           .filter(({ index }) => data.axis[index] == displayedAxis.value),
@@ -362,6 +375,7 @@ const table = computed(
             index: idx,
             dimensions: row,
             filterable: isFilterable(row),
+            other: isOther(row),
             values: [
               ...dimensionCells(row),
               statCell(data.xps[idx]),
@@ -401,6 +415,8 @@ const sortedRows = computed(() => {
   if (s === null) return rows;
   const direction = s.descending ? -1 : 1;
   return [...rows].sort((r1, r2) => {
+    // "Other" rows stay last.
+    if (r1.other !== r2.other) return r1.other ? 1 : -1;
     const v1 = r1.values[s.column].raw,
       v2 = r2.values[s.column].raw;
     const cmp =
