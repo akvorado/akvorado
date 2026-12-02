@@ -108,6 +108,11 @@ or to exclude them. *Show by…* also replaces the matching dimensions with
 another one to drill down. This is not possible for *Other* or for dimensions
 displayed as a list, like AS paths and communities.
 
+The *share* column is the part of each row in the average of all the rows.
+Columns can be sorted by clicking on their header and the table can be
+downloaded as CSV. Clicking on the color of a row hides or shows its series in
+the graph.
+
 The URL contains the encoded parameters and can be shared with
 others. However, the stability of the options is not currently
 guaranteed, so a URL may stop working after a few upgrades.
