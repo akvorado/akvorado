@@ -11,7 +11,7 @@
     "dev": "vite",
     "build": "$npm_execpath run type-check && $npm_execpath run build-only",
     "build-only": "vite build",
-    "type-check": "vue-tsc --noEmit -p tsconfig.vitest.json --composite false",
+    "type-check": "vue-tsc --noEmit -p tsconfig.vitest.json --composite false && vue-tsc --noEmit -p tsconfig.node.json --composite false",
     "lint": "oxlint --type-aware --vue-plugin",
     "format": "oxfmt",
     "test": "vitest run"
