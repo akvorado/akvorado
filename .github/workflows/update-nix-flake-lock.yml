@@ -59,3 +59,15 @@ jobs:
           commit-message: "build: flake.lock automated update for ${{ matrix.source }}"
           title: "build: Nix Flake ${{ matrix.source }} update"
           body: ""
+      - name: Enable auto-merge after a month
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ steps.identity.outputs.token }}
+          BRANCH: nix/flake-lock-update-${{ matrix.source }}
+        run: |
+          # The workflow runs weekly: 27 days is about four runs
+          for pr in $(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open \
+                        --json number,createdAt \
+                        --jq '.[] | select(.createdAt | fromdateiso8601 < now - 27*86400) | .number'); do
+            gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --rebase
+          done
