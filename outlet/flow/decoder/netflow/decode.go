@@ -10,6 +10,7 @@ import (
 	"net/netip"
 
 	"akvorado/common/constants"
+	"akvorado/common/helpers"
 	"akvorado/common/pb"
 	"akvorado/common/schema"
 	"akvorado/outlet/flow/decoder"
@@ -508,5 +509,5 @@ func isAllZeroIP(b []byte) bool {
 func decodeIPFromUint32(ipv4 uint32) netip.Addr {
 	var ipBytes [4]byte
 	binary.BigEndian.PutUint32(ipBytes[:], ipv4)
-	return netip.AddrFrom16(netip.AddrFrom4(ipBytes).As16())
+	return helpers.AddrTo6(netip.AddrFrom4(ipBytes))
 }
