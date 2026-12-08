@@ -136,7 +136,7 @@ func parseDictionary(config schema.CustomDict, keyKinds []schema.ValueKind, in i
 			if err != nil {
 				return nil, fmt.Errorf("line %d: invalid prefix for key %q: %w", line, config.Keys[0].Name, err)
 			}
-			d.lpm.Insert(prefix, row)
+			d.lpm.Insert(helpers.UnmapPrefix(prefix), row)
 			continue
 		}
 		buf = buf[:0]
@@ -165,7 +165,7 @@ func (d *dictionary) get(bf *schema.FlowMessage, keys []schema.ColumnKey, buf []
 	if d.lpm != nil {
 		v := bf.Value(keys[0])
 		if v.Kind == schema.ValueIP {
-			row, found = d.lpm.Lookup(helpers.AddrTo6(v.IP))
+			row, found = d.lpm.Lookup(v.IP.Unmap())
 		}
 	} else {
 		buf = buf[:0]
