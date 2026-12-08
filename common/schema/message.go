@@ -141,6 +141,11 @@ func (bf *FlowMessage) FlowCount() int {
 	return bf.batch.rowCount
 }
 
+// IsReversed tells if the next calls to Append*() are reversed.
+func (bf *FlowMessage) IsReversed() bool {
+	return bf.reversed
+}
+
 // Reverse reverses the direction of the next calls to Append*().
 func (bf *FlowMessage) Reverse() {
 	bf.reversed = !bf.reversed

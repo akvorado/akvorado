@@ -386,9 +386,13 @@ END`,
 			{Key: ColumnInIfConnectivity, ParserType: "string", ClickHouseType: "LowCardinality(String)", ClickHouseNotSortingKey: true},
 			{Key: ColumnInIfProvider, ParserType: "string", ClickHouseType: "LowCardinality(String)", ClickHouseNotSortingKey: true},
 			{
-				Key:                     ColumnInIfBoundary,
-				ParserType:              "boundary",
-				ClickHouseType:          fmt.Sprintf("Enum8('undefined' = %d, 'external' = %d, 'internal' = %d)", InterfaceBoundaryUndefined, InterfaceBoundaryExternal, InterfaceBoundaryInternal),
+				Key:        ColumnInIfBoundary,
+				ParserType: "enum",
+				ClickHouseEnum: []string{
+					InterfaceBoundaryUndefined: "undefined",
+					InterfaceBoundaryExternal:  "external",
+					InterfaceBoundaryInternal:  "internal",
+				},
 				ClickHouseNotSortingKey: true,
 			},
 			{Key: ColumnEType, ParserType: "etype", ClickHouseType: "UInt32"}, // TODO: UInt16 but hard to change, primary key
@@ -435,9 +439,13 @@ END`,
 			},
 			{Key: ColumnForwardingStatus, ParserType: "uint", ClickHouseType: "UInt32"}, // TODO: UInt8 but hard to change, primary key
 			{
-				Key:            ColumnFlowDirection,
-				ParserType:     "direction",
-				ClickHouseType: fmt.Sprintf("Enum8('undefined' = %d, 'ingress' = %d, 'egress' = %d)", DirectionUndefined, DirectionIngress, DirectionEgress),
+				Key:        ColumnFlowDirection,
+				ParserType: "enum",
+				ClickHouseEnum: []string{
+					DirectionUndefined: "undefined",
+					DirectionIngress:   "ingress",
+					DirectionEgress:    "egress",
+				},
 			},
 			{
 				Key:                ColumnSrcAddrNAT,
@@ -581,6 +589,14 @@ func (schema Schema) finalize() Schema {
 			column.Name = name
 		}
 
+		if column.ClickHouseEnum != nil {
+			values := make([]string, len(column.ClickHouseEnum))
+			for i, name := range column.ClickHouseEnum {
+				values[i] = fmt.Sprintf("'%s' = %d", name, i)
+			}
+			column.ClickHouseType = fmt.Sprintf("Enum8(%s)", strings.Join(values, ", "))
+		}
+
 		// Non-main columns with an alias are NotSortingKey
 		if !column.ClickHouseMainOnly && column.ClickHouseAlias != "" {
 			column.ClickHouseNotSortingKey = true
@@ -606,10 +622,15 @@ func (schema Schema) finalize() Schema {
 			if strings.HasPrefix(column.Name, source) {
 				column.Name = fmt.Sprintf("%s%s", target, column.Name[len(source):])
 				if !alreadyExists(column.Name) {
-					column.Key, ok = columnNameMap.LoadKey(column.Name)
+					key, ok := columnNameMap.LoadKey(column.Name)
+					if !ok && column.Key >= ColumnLast {
+						// Custom columns only exist for the configured dimensions
+						return
+					}
 					if !ok {
 						panic(fmt.Sprintf("missing name mapping for %q", column.Name))
 					}
+					column.Key = key
 					column.ClickHouseAlias = strings.ReplaceAll(column.ClickHouseAlias, source, target)
 					column.ClickHouseGenerateFrom = strings.ReplaceAll(column.ClickHouseGenerateFrom, source, target)
 					ncolumns = append(ncolumns, column)
@@ -621,47 +642,49 @@ func (schema Schema) finalize() Schema {
 	}
 	schema.columns = ncolumns
 
-	// Assign Protobuf field numbers and wire types (used only by the optional
-	// outlet Kafka output; ignored on the ClickHouse-only path). Indices are
-	// sequential over the exported columns; the type is derived from the
-	// ClickHouse type, mirroring the pre-2.0 encoder.
+	// Derive the kind of the values and the Protobuf field from the ClickHouse
+	// type, for the columns provided by the outlet. Protobuf field numbers are
+	// sequential.
 	protobufIndex := 1
 	for i := range schema.columns {
 		column := &schema.columns[i]
 		if !column.shouldProvideValue() {
+			column.ValueKind = ValueNone
+			column.ProtobufIndex = -1
+			continue
+		}
+		t := column.ClickHouseType
+		switch {
+		case t == "String", t == "LowCardinality(String)", strings.HasPrefix(t, "FixedString("):
+			column.ValueKind = ValueString
+			column.ProtobufType = protoreflect.StringKind
+		case strings.HasPrefix(t, "Enum8("):
+			// Read by name, encoded by value
+			column.ValueKind = ValueString
+			column.ProtobufType = protoreflect.Uint32Kind
+		case t == "UInt64", t == "LowCardinality(UInt64)":
+			column.ValueKind = ValueUint
+			column.ProtobufType = protoreflect.Uint64Kind
+		case t == "UInt32", t == "UInt16", t == "UInt8", t == "DateTime",
+			t == "LowCardinality(UInt32)", t == "LowCardinality(UInt16)", t == "LowCardinality(UInt8)":
+			column.ValueKind = ValueUint
+			column.ProtobufType = protoreflect.Uint32Kind
+		case t == "IPv6", t == "LowCardinality(IPv6)":
+			column.ValueKind = ValueIP
+			column.ProtobufType = protoreflect.BytesKind
+		case t == "Array(UInt32)":
+			column.ProtobufType = protoreflect.Uint32Kind
+			column.ProtobufRepeated = true
+		case t == "Array(UInt128)":
+			column.ProtobufType = protoreflect.BytesKind
+			column.ProtobufRepeated = true
+		default:
 			column.ProtobufIndex = -1
 			continue
 		}
 		if column.ProtobufIndex == 0 {
 			column.ProtobufIndex = protowire.Number(protobufIndex)
 			protobufIndex++
-		}
-		if column.ProtobufType == 0 {
-			switch column.ClickHouseType {
-			case "String", "LowCardinality(String)", "FixedString(2)":
-				column.ProtobufType = protoreflect.StringKind
-			case "UInt64":
-				column.ProtobufType = protoreflect.Uint64Kind
-			case "UInt32", "UInt16", "UInt8", "DateTime":
-				column.ProtobufType = protoreflect.Uint32Kind
-			case "IPv6", "LowCardinality(IPv6)":
-				column.ProtobufType = protoreflect.BytesKind
-			case "Array(UInt32)":
-				column.ProtobufType = protoreflect.Uint32Kind
-				column.ProtobufRepeated = true
-			case "Array(UInt128)":
-				column.ProtobufType = protoreflect.BytesKind
-				column.ProtobufRepeated = true
-			default:
-				// Enum8(...) and any other integer-backed type: encode the
-				// numeric value as a varint.
-				if strings.HasPrefix(column.ClickHouseType, "Enum8") {
-					column.ProtobufType = protoreflect.Uint32Kind
-				} else {
-					// Unknown/unsupported type: do not export.
-					column.ProtobufIndex = -1
-				}
-			}
 		}
 	}
 

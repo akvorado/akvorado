@@ -12,6 +12,28 @@ identified with a specific icon:
 
 ## Unreleased
 
+Custom dictionaries are now handled by the outlet instead of ClickHouse. This
+comes with some breaking changes:
+
+- the outlet needs access to the CSV files,
+- a dictionary can only match dimensions provided by the outlet,
+- the `layout` setting and the `type` setting of keys are ignored,
+- keys are parsed as the matched dimensions, a line with an invalid key
+  prevents loading the dictionary,
+- a key cannot match dimensions of different types,
+- when the only key is an IP address, it can contain prefixes,
+- a `String` attribute without `default` is empty instead of `None` when there
+  is no match.
+
+The ClickHouse dictionaries are not removed on upgrade. Drop them on each
+cluster member once all the outlets run the new version:
+
+```console
+# docker compose exec clickhouse clickhouse-client --query "SELECT name FROM system.dictionaries WHERE name LIKE 'custom_dict_%'"
+# docker compose exec clickhouse clickhouse-client --query "DROP DICTIONARY IF EXISTS custom_dict_NAME"
+```
+
+- 💥 *outlet*: move custom dictionaries from ClickHouse to the outlet
 - 🩹 *console*: fix filtering of large communities
 
 ## 2026.12.0 - 2026-12-02

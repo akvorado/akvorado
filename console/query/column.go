@@ -258,7 +258,7 @@ func (qc Column) ToFilter(sch *schema.Component, value string, truncateV4, trunc
 			return "", invalid
 		}
 		return fmt.Sprintf("%s = %s", name, value), nil
-	case "boundary", "direction", "etype":
+	case "enum", "etype":
 		if !filterKeyword.MatchString(value) {
 			return "", invalid
 		}

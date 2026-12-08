@@ -15,6 +15,7 @@ import (
 	"akvorado/common/reporter"
 	"akvorado/common/schema"
 	"akvorado/outlet/clickhouse"
+	"akvorado/outlet/customdict"
 	"akvorado/outlet/flow"
 	"akvorado/outlet/kafkainput"
 	"akvorado/outlet/kafkaoutput"
@@ -50,6 +51,7 @@ type Dependencies struct {
 	Metadata    *metadata.Component
 	Routing     *routing.Component
 	Networks    *networks.Component
+	CustomDict  *customdict.Component
 	KafkaInput  kafkainput.Component
 	KafkaOutput *kafkaoutput.Component
 	ClickHouse  clickhouse.Component

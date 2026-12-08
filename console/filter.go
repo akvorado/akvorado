@@ -233,29 +233,17 @@ func (c *Component) filterCompleteHandlerFunc(w http.ResponseWriter, req *http.R
 		var column, detail string
 		inputColumn := strings.ToLower(input.Column)
 		otherColumns := c.filterComparableColumns(input.Column, input.Operator, input.Prefix)
+		for _, col := range c.d.Schema.Columns() {
+			if col.ParserType == "enum" && strings.EqualFold(col.Name, input.Column) {
+				for _, value := range col.ClickHouseEnum {
+					completions = append(completions, filterCompletion{
+						Label:  value,
+						Detail: "enum value",
+					})
+				}
+			}
+		}
 		switch inputColumn {
-		case "inifboundary", "outifboundary":
-			completions = append(completions, filterCompletion{
-				Label:  "internal",
-				Detail: "network boundary",
-			}, filterCompletion{
-				Label:  "external",
-				Detail: "network boundary",
-			}, filterCompletion{
-				Label:  "undefined",
-				Detail: "network boundary",
-			})
-		case "flowdirection":
-			completions = append(completions, filterCompletion{
-				Label:  "ingress",
-				Detail: "flow direction",
-			}, filterCompletion{
-				Label:  "egress",
-				Detail: "flow direction",
-			}, filterCompletion{
-				Label:  "undefined",
-				Detail: "flow direction",
-			})
 		case "etype":
 			completions = append(completions, filterCompletion{
 				Label:  "IPv4",

@@ -69,6 +69,23 @@ kernel and by the number of sockets it listens on. The outlet is limited by the
 CPU it needs for decoding and by the speed of ClickHouse, so it adjusts its
 number of workers by itself. The [scaling guide](14-scaling.md) covers both.
 
+## Why the outlet enriches the flows
+
+All the enrichment happens in the outlet. ClickHouse only stores the result.
+This keeps the logic in one place, written in Go, where it can use any field of
+the flow and the result of the other enrichment steps. The flows sent to the
+second Kafka topic are complete, the work is spread over the outlet workers
+instead of the ClickHouse server, and a change to a dictionary does not require
+changing the database schema.
+
+The plan is to make this enrichment more flexible with
+[Expr](https://expr-lang.org/) rules able to set any field of a flow, an
+existing one or a new one. These rules would replace the current classifiers and
+custom dictionaries. They would come with functions to look up a remote file or
+to query an exporter with gNMI. To keep the outlet fast, *Akvorado* would check
+which fields each rule reads, and cache the result for each combination of these
+fields.
+
 ## Where the data is stored
 
 Flows are stored in a ClickHouse database, in a table named `flows`. The

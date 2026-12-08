@@ -269,13 +269,21 @@
   clickhousenotsortingkey: true
 - key: InIfBoundary
   name: InIfBoundary
-  parsertype: boundary
+  parsertype: enum
   clickhousetype: Enum8('undefined' = 0, 'external' = 1, 'internal' = 2)
+  clickhouseenum:
+    - undefined
+    - external
+    - internal
   clickhousenotsortingkey: true
 - key: OutIfBoundary
   name: OutIfBoundary
-  parsertype: boundary
+  parsertype: enum
   clickhousetype: Enum8('undefined' = 0, 'external' = 1, 'internal' = 2)
+  clickhouseenum:
+    - undefined
+    - external
+    - internal
   clickhousenotsortingkey: true
 - key: EType
   name: EType
@@ -331,8 +339,12 @@
   clickhousetype: UInt32
 - key: FlowDirection
   name: FlowDirection
-  parsertype: direction
+  parsertype: enum
   clickhousetype: Enum8('undefined' = 0, 'ingress' = 1, 'egress' = 2)
+  clickhouseenum:
+    - undefined
+    - ingress
+    - egress
 - key: SrcAddrNAT
   name: SrcAddrNAT
   group: 2

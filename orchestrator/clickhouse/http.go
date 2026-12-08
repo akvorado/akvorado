@@ -9,7 +9,6 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"os"
 	"strconv"
 
 	"akvorado/common/embed"
@@ -27,20 +26,6 @@ func (c *Component) addHandlerEmbedded(url, path string) {
 // ClickHouse
 func (c *Component) registerHTTPHandlers() error {
 	data, _ := fs.Sub(embed.Data(), "orchestrator/clickhouse")
-
-	// Add handler for custom dicts
-	for name, dict := range c.d.Schema.GetCustomDictConfig() {
-		c.d.HTTP.AddHandler(fmt.Sprintf("/api/v0/orchestrator/clickhouse/custom_dict_%s.csv", name), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			file, err := os.ReadFile(dict.Source)
-			if err != nil {
-				c.r.Err(err).Msg("unable to deliver custom dict csv file")
-				http.Error(w, fmt.Sprintf("unable to deliver custom dict csv file %s", dict.Source), http.StatusNotFound)
-			}
-			w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-			w.WriteHeader(http.StatusOK)
-			w.Write(file)
-		}))
-	}
 
 	// asns.csv (when there are some custom-defined ASNs)
 	if len(c.config.ASNs) != 0 {

@@ -854,7 +854,7 @@ func TestCustomDictMigration(t *testing.T) {
 		schConfig.CustomDictionaries = make(map[string]schema.CustomDict)
 		schConfig.CustomDictionaries["test"] = schema.CustomDict{
 			Keys: []schema.CustomDictKey{
-				{Name: "SrcAddr", Type: "String"},
+				{Name: "SrcAddr"},
 			},
 			Attributes: []schema.CustomDictAttribute{
 				{Name: "csv_col_name", Type: "String", Label: "DimensionAttribute"},
@@ -862,7 +862,6 @@ func TestCustomDictMigration(t *testing.T) {
 			},
 			Source:     "test.csv",
 			Dimensions: []string{"SrcAddr", "DstAddr"},
-			Layout:     "complex_key_hashed",
 		}
 		sch, err := schema.New(schConfig)
 		if err != nil {
@@ -900,44 +899,15 @@ AND name LIKE $3`, "flows", ch.d.ClickHouse.DatabaseName(), "%DimensionAttribute
 		if err := rowConsumer.Scan(&existingConsumer); err != nil {
 			t.Fatalf("Scan() error:\n%+v", err)
 		}
-		// Check if the definitions are part of the consumer
-		dbName := ch.d.ClickHouse.DatabaseName()
-		expectedStatements := []string{
-			fmt.Sprintf("dictGet('%s.custom_dict_test', 'csv_col_name', DstAddr) AS DstAddrDimensionAttribute", dbName),
-			fmt.Sprintf("dictGet('%s.custom_dict_test', 'csv_col_name', SrcAddr) AS SrcAddrDimensionAttribute", dbName),
-			fmt.Sprintf("dictGet('%s.custom_dict_test', 'csv_col_default', SrcAddr) AS SrcAddrDefaultDimensionAttribute", dbName),
-			fmt.Sprintf("dictGet('%s.custom_dict_test', 'csv_col_default', DstAddr) AS DstAddrDefaultDimensionAttribute", dbName),
-		}
-		for _, s := range expectedStatements {
-			if !strings.Contains(existingConsumer, s) {
-				t.Fatalf("Missing statement in consumer:\n%s", s)
+		for _, column := range []string{
+			"SrcAddrDimensionAttribute",
+			"DstAddrDimensionAttribute",
+			"SrcAddrDefaultDimensionAttribute",
+			"DstAddrDefaultDimensionAttribute",
+		} {
+			if !strings.Contains(existingConsumer, column) {
+				t.Fatalf("Missing column in consumer:\n%s", column)
 			}
-		}
-
-		// Check if the dictionary was created
-		dictCreate := ch.d.ClickHouse.QueryRow(t.Context(), `
-		SHOW CREATE custom_dict_test`)
-		var got string
-		if err := dictCreate.Scan(&got); err != nil {
-			t.Fatalf("Scan() error:\n%+v", err)
-		}
-		url := fmt.Sprintf("%s/api/v0/orchestrator/clickhouse/custom_dict_test.csv", ch.config.OrchestratorURL)
-		// Some versions of ClickHouse hide the URL
-		got = strings.Replace(got, "URL '[HIDDEN]'", fmt.Sprintf("URL '%s'", url), 1)
-		expected := fmt.Sprintf(`CREATE DICTIONARY %s.custom_dict_test
-(
-    `+"`SrcAddr`"+` String,
-    `+"`csv_col_name`"+` String DEFAULT 'None',
-    `+"`csv_col_default`"+` String DEFAULT 'Hello World'
-)
-PRIMARY KEY SrcAddr
-SOURCE(HTTP(URL '%s' FORMAT 'CSVWithNames'))
-LIFETIME(MIN 0 MAX 3600)
-LAYOUT(COMPLEX_KEY_HASHED())
-SETTINGS(format_csv_allow_single_quotes = 0)
-COMMENT '%s'`, dbName, url, dictionaryComment(url, "", ""))
-		if diff := helpers.Diff(sb.Normalize(t, got), sb.Normalize(t, expected)); diff != "" {
-			t.Fatalf("Unexpected state:\n%s", diff)
 		}
 	}) && t.Run("remove", func(t *testing.T) {
 		// Next test: with the custom dict removed again, the cols should still exist, but the consumer should be gone
@@ -979,18 +949,9 @@ AND name LIKE $3`, "flows", ch.d.ClickHouse.DatabaseName(), "%DimensionAttribute
 		if err := rowConsumer.Scan(&existingConsumer); err != nil {
 			t.Fatalf("Scan() error:\n%+v", err)
 		}
-		// Check if the definitions are missing in the consumer
-		dbName := ch.d.ClickHouse.DatabaseName()
-		expectedStatements := []string{
-			fmt.Sprintf("dictGet('%s.custom_dict_test', 'csv_col_name', DstAddr) AS DstAddrDimensionAttribute", dbName),
-			fmt.Sprintf("dictGet('%s.custom_dict_test', 'csv_col_name', SrcAddr) AS SrcAddrDimensionAttribute", dbName),
-			fmt.Sprintf("dictGet('%s.custom_dict_test', 'csv_col_default', SrcAddr) AS SrcAddrDefaultDimensionAttribute", dbName),
-			fmt.Sprintf("dictGet('%s.custom_dict_test', 'csv_col_default', DstAddr) AS DstAddrDefaultDimensionAttribute", dbName),
-		}
-		for _, s := range expectedStatements {
-			if strings.Contains(existingConsumer, s) {
-				t.Fatalf("Unexpected statement found in consumer:\n%s", s)
-			}
+		// Check if the columns are missing in the consumer
+		if strings.Contains(existingConsumer, "DimensionAttribute") {
+			t.Fatalf("Unexpected column found in consumer:\n%s", existingConsumer)
 		}
 	})
 }

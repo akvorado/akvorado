@@ -94,9 +94,7 @@ func TestReverseSameAsReverseDirection(t *testing.T) {
 		"array(uint)": "100",
 		"asn":         "AS65000",
 		"aspath":      "AS65000",
-		"boundary":    "external",
 		"community":   "65000:100",
-		"direction":   "ingress",
 		"etype":       "IPv4",
 		"ip":          "192.0.2.0/24",
 		"mac":         "00:11:22:33:44:55",
@@ -117,6 +115,9 @@ func TestReverseSameAsReverseDirection(t *testing.T) {
 			continue
 		}
 		value, ok := values[column.ParserType]
+		if column.ParserType == "enum" {
+			value, ok = column.ClickHouseEnum[len(column.ClickHouseEnum)-1], true
+		}
 		if !ok {
 			t.Errorf("no value for column %s of type %q", column.Name, column.ParserType)
 			continue

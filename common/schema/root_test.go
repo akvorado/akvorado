@@ -45,7 +45,7 @@ func TestCustomDictionaries(t *testing.T) {
 	config.CustomDictionaries = make(map[string]schema.CustomDict)
 	config.CustomDictionaries["test"] = schema.CustomDict{
 		Keys: []schema.CustomDictKey{
-			{Name: "SrcAddr", Type: "string"},
+			{Name: "SrcAddr"},
 		},
 		Attributes: []schema.CustomDictAttribute{
 			{Name: "csv_col_name", Type: "string", Label: "DimensionAttribute"},
@@ -66,24 +66,18 @@ func TestCustomDictionaries(t *testing.T) {
 	srcRoleFound := false
 	dstRoleFound := false
 
-	// Check if srcAddrAttribute and dstAddrAttribute are in s.columns, and have the correct type/generatefrom
+	// Check if srcAddrAttribute and dstAddrAttribute are in s.columns, and have the correct type
 	for _, column := range s.Columns() {
 		if column.Name == "SrcAddrDimensionAttribute" {
 			srcFound = true
 			if column.ClickHouseType != "LowCardinality(string)" {
 				t.Fatalf("SrcAddrDimensionAttribute should be LowCardinality(string), is %s", column.ClickHouseType)
 			}
-			if column.ClickHouseGenerateFrom != "dictGet('custom_dict_test', 'csv_col_name', SrcAddr)" {
-				t.Fatalf("SrcAddrDimensionAttribute should be generated from `dictGet('custom_dict_test', 'csv_col_name', SrcAddr)`, is %s", column.ClickHouseGenerateFrom)
-			}
 		}
 		if column.Name == "DstAddrDimensionAttribute" {
 			dstFound = true
 			if column.ClickHouseType != "LowCardinality(string)" {
 				t.Fatalf("DstAddrDimensionAttribute should be LowCardinality(string), is %s", column.ClickHouseType)
-			}
-			if column.ClickHouseGenerateFrom != "dictGet('custom_dict_test', 'csv_col_name', DstAddr)" {
-				t.Fatalf("DstAddrDimensionAttribute should be generated from `dictGet('custom_dict_test', 'csv_col_name', DstAddr)`, is %s", column.ClickHouseGenerateFrom)
 			}
 		}
 		// This part only tests default dimension name generation
@@ -115,15 +109,14 @@ func TestCustomDictionariesMatcher(t *testing.T) {
 	config.CustomDictionaries = make(map[string]schema.CustomDict)
 	config.CustomDictionaries["test"] = schema.CustomDict{
 		Keys: []schema.CustomDictKey{
-			{Name: "exporter", Type: "string", MatchDimension: "ExporterAddress"},
-			{Name: "interface", Type: "string", MatchDimensionSuffix: "Name"},
+			{Name: "exporter", MatchDimension: "ExporterAddress"},
+			{Name: "interface", MatchDimensionSuffix: "Name"},
 		},
 		Attributes: []schema.CustomDictAttribute{
 			{Name: "csv_col_name", Type: "string", Label: "DimensionAttribute"},
 		},
 		Source:     "test.csv",
 		Dimensions: []string{"OutIf", "InIf"},
-		Layout:     "complex_key_hashed",
 	}
 
 	s, err := schema.New(config)
@@ -135,24 +128,18 @@ func TestCustomDictionariesMatcher(t *testing.T) {
 	outFound := false
 	inFound := false
 
-	// Check if srcAddrAttribute and dstAddrAttribute are in s.columns, and have the correct type/generatefrom
+	// Check if srcAddrAttribute and dstAddrAttribute are in s.columns, and have the correct type
 	for _, column := range s.Columns() {
 		if column.Name == "OutIfDimensionAttribute" {
 			outFound = true
 			if column.ClickHouseType != "LowCardinality(string)" {
 				t.Fatalf("OutIfDimensionAttribute should be LowCardinality(string), is %s", column.ClickHouseType)
 			}
-			if column.ClickHouseGenerateFrom != "dictGet('custom_dict_test', 'csv_col_name', (ExporterAddress,OutIfName))" {
-				t.Fatalf("OutIfDimensionAttribute should be generated from `dictGet('custom_dict_test', 'csv_col_name', (ExporterAddress,OutIfName))`, is %s", column.ClickHouseGenerateFrom)
-			}
 		}
 		if column.Name == "InIfDimensionAttribute" {
 			inFound = true
 			if column.ClickHouseType != "LowCardinality(string)" {
 				t.Fatalf("InIfDimensionAttribute should be LowCardinality(string), is %s", column.ClickHouseType)
-			}
-			if column.ClickHouseGenerateFrom != "dictGet('custom_dict_test', 'csv_col_name', (ExporterAddress,InIfName))" {
-				t.Fatalf("InIfDimensionAttribute should be generated from `dictGet('custom_dict_test', 'csv_col_name', (ExporterAddress,InIfName)), is %s", column.ClickHouseGenerateFrom)
 			}
 		}
 	}
@@ -163,6 +150,138 @@ func TestCustomDictionariesMatcher(t *testing.T) {
 	if !inFound {
 		t.Fatal("InIfDimensionAttribute not found")
 	}
+
+	outColumn, _ := s.LookupColumnByName("OutIfDimensionAttribute")
+	inColumn, _ := s.LookupColumnByName("InIfDimensionAttribute")
+	expected := []schema.CustomDictLookup{
+		{
+			Dictionary: "test",
+			Keys:       []schema.ColumnKey{schema.ColumnExporterAddress, schema.ColumnOutIfName},
+			Attributes: []schema.ColumnKey{outColumn.Key},
+		}, {
+			Dictionary: "test",
+			Keys:       []schema.ColumnKey{schema.ColumnExporterAddress, schema.ColumnInIfName},
+			Attributes: []schema.ColumnKey{inColumn.Key},
+		},
+	}
+	if diff := helpers.Diff(s.CustomDictLookups(), expected); diff != "" {
+		t.Fatalf("CustomDictLookups() (-got, +want):\n%s", diff)
+	}
+}
+
+func TestCustomDictUnknownColumnErr(t *testing.T) {
+	for _, tc := range []struct {
+		description string
+		dict        schema.CustomDict
+		expected    string
+	}{
+		{
+			description: "unknown column",
+			dict: schema.CustomDict{
+				Keys:       []schema.CustomDictKey{{Name: "addr"}},
+				Attributes: []schema.CustomDictAttribute{{Name: "role", Type: "String"}},
+				Dimensions: []string{"OutIf"},
+			},
+			expected: `custom dictionary test cannot match column "OutIf"`,
+		}, {
+			description: "generated column",
+			dict: schema.CustomDict{
+				Keys:       []schema.CustomDictKey{{Name: "net"}},
+				Attributes: []schema.CustomDictAttribute{{Name: "role", Type: "String"}},
+				Dimensions: []string{"SrcNetPrefix"},
+			},
+			expected: `custom dictionary test cannot match column "SrcNetPrefix"`,
+		}, {
+			description: "existing column name",
+			dict: schema.CustomDict{
+				Keys:       []schema.CustomDictKey{{Name: "addr"}},
+				Attributes: []schema.CustomDictAttribute{{Name: "speed", Type: "UInt32"}},
+				Dimensions: []string{"InIf", "OutIf"},
+			},
+			expected: `custom dictionary test cannot use column name "InIfSpeed"`,
+		}, {
+			description: "array column",
+			dict: schema.CustomDict{
+				Keys:       []schema.CustomDictKey{{Name: "path"}},
+				Attributes: []schema.CustomDictAttribute{{Name: "role", Type: "String"}},
+				Dimensions: []string{"DstASPath"},
+			},
+			expected: `custom dictionary test cannot match column "DstASPath"`,
+		}, {
+			description: "columns of different types",
+			dict: schema.CustomDict{
+				Keys:       []schema.CustomDictKey{{Name: "key"}},
+				Attributes: []schema.CustomDictAttribute{{Name: "kind", Type: "String"}},
+				Dimensions: []string{"SrcAddr", "ExporterName"},
+			},
+			expected: `custom dictionary test cannot match columns of different types with key "key"`,
+		},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			config := schema.DefaultConfiguration()
+			config.CustomDictionaries = map[string]schema.CustomDict{"test": tc.dict}
+			_, err := schema.New(config)
+			if err == nil {
+				t.Fatal("New() did not error")
+			}
+			if diff := helpers.Diff(err.Error(), tc.expected); diff != "" {
+				t.Fatalf("New() error (-got, +want):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestCustomDictKeyKinds(t *testing.T) {
+	attributes := []schema.CustomDictAttribute{{Name: "role", Type: "String"}}
+	config := schema.DefaultConfiguration()
+	config.CustomDictionaries = map[string]schema.CustomDict{
+		"addrs": {
+			Keys:       []schema.CustomDictKey{{Name: "net"}},
+			Attributes: attributes,
+			Dimensions: []string{"SrcAddr", "DstAddr"},
+		},
+		"names": {
+			Keys:       []schema.CustomDictKey{{Name: "name"}},
+			Attributes: attributes,
+			Dimensions: []string{"ExporterName"},
+		},
+		"ports": {
+			Keys:       []schema.CustomDictKey{{Name: "port"}},
+			Attributes: attributes,
+			Dimensions: []string{"SrcPort", "DstPort"},
+		},
+		"boundaries": {
+			Keys:       []schema.CustomDictKey{{Name: "boundary"}},
+			Attributes: attributes,
+			Dimensions: []string{"InIfBoundary"},
+		},
+		"interfaces": {
+			Keys: []schema.CustomDictKey{
+				{Name: "exporter", MatchDimension: "ExporterAddress"},
+				{Name: "interface", MatchDimensionSuffix: "Name"},
+			},
+			Attributes: []schema.CustomDictAttribute{{Name: "information", Type: "String"}},
+			Dimensions: []string{"InIf", "OutIf"},
+		},
+	}
+	s, err := schema.New(config)
+	if err != nil {
+		t.Fatalf("New() error:\n%+v", err)
+	}
+	got := map[string][]schema.ValueKind{}
+	for name := range config.CustomDictionaries {
+		got[name] = s.CustomDictKeyKinds(name)
+	}
+	expected := map[string][]schema.ValueKind{
+		"addrs":      {schema.ValueIP},
+		"names":      {schema.ValueString},
+		"ports":      {schema.ValueUint},
+		"boundaries": {schema.ValueString},
+		"interfaces": {schema.ValueIP, schema.ValueString},
+	}
+	if diff := helpers.Diff(got, expected); diff != "" {
+		t.Fatalf("CustomDictKeyKinds() (-got, +want):\n%s", diff)
+	}
 }
 
 // We need MatchDimension or MatchDimensionSuffix for multiple keys
@@ -171,15 +290,14 @@ func TestCustomDictMultiKeyErr(t *testing.T) {
 	config.CustomDictionaries = make(map[string]schema.CustomDict)
 	config.CustomDictionaries["test"] = schema.CustomDict{
 		Keys: []schema.CustomDictKey{
-			{Name: "exporter", Type: "string"},
-			{Name: "interface", Type: "string"},
+			{Name: "exporter"},
+			{Name: "interface"},
 		},
 		Attributes: []schema.CustomDictAttribute{
 			{Name: "csv_col_name", Type: "string", Label: "DimensionAttribute"},
 		},
 		Source:     "test.csv",
 		Dimensions: []string{"OutIf", "InIf"},
-		Layout:     "complex_key_hashed",
 	}
 
 	_, err := schema.New(config)
@@ -203,7 +321,6 @@ func TestCustomDictNoKeyErr(t *testing.T) {
 		},
 		Source:     "test.csv",
 		Dimensions: []string{"OutIf", "InIf"},
-		Layout:     "complex_key_hashed",
 	}
 
 	_, err := schema.New(config)

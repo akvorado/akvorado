@@ -21,6 +21,9 @@ type Schema struct {
 	// For ClickHouse. This is the set of primary keys (order is important and
 	// may not follow column order) for the aggregated tables.
 	clickhousePrimaryKeys []ColumnKey
+	// For custom dictionaries.
+	customDictLookups  []CustomDictLookup
+	customDictKeyKinds map[string][]ValueKind
 }
 
 // Column represents a column of data.
@@ -41,10 +44,11 @@ type Column struct {
 	// instead of being retrieved from the protobuf. `TransformFrom' and
 	// `TransformTo' work in pairs. The first one is the set of column in the
 	// raw table while the second one is how to transform it for the main table.
-	ClickHouseType             string `yaml:",omitempty"` // ClickHouse type for the column
-	ClickHouseMaterializedType string `yaml:",omitempty"` // ClickHouse type when we request materialization
-	ClickHouseCodec            string `yaml:",omitempty"` // Compression codec
-	ClickHouseAlias            string `yaml:",omitempty"` // Alias expression
+	ClickHouseType             string   `yaml:",omitempty"` // ClickHouse type for the column
+	ClickHouseEnum             []string `yaml:",omitempty"` // Enum names indexed by values
+	ClickHouseMaterializedType string   `yaml:",omitempty"` // ClickHouse type when we request materialization
+	ClickHouseCodec            string   `yaml:",omitempty"` // Compression codec
+	ClickHouseAlias            string   `yaml:",omitempty"` // Alias expression
 	// ClickHouseNotSortingKey is to be used for columns whose content is
 	// derived from another column. Like Exporter* all derive from
 	// ExporterAddress.
@@ -59,6 +63,10 @@ type Column struct {
 	// truncatable when used as a dimension.
 	ConsoleNotDimension bool `yaml:",omitempty"`
 	ConsoleTruncateIP   bool `yaml:",omitempty"`
+
+	// ValueKind is the kind of the values returned by FlowMessage.Value(). It
+	// is derived from the ClickHouse type.
+	ValueKind ValueKind `yaml:"-"`
 
 	// For the optional Protobuf encoding of enriched flows (outlet Kafka
 	// output). These are auto-assigned in finalize() from the ClickHouse type

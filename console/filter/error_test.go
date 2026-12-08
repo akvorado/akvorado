@@ -21,6 +21,15 @@ OR `), GlobalStore("meta", &Meta{Schema: schema.NewMock(t)}))
 	}
 }
 
+func TestEnumError(t *testing.T) {
+	_, err := Parse("", []byte(`InIfBoundary = ingress`),
+		GlobalStore("meta", &Meta{Schema: schema.NewMock(t)}))
+	expected := "at line 1, position 1: expecting one of undefined, external, internal"
+	if diff := helpers.Diff(HumanError(err), expected); diff != "" {
+		t.Errorf("HumanError() (-got, +want):\n%s", diff)
+	}
+}
+
 func TestAllErrors(t *testing.T) {
 	_, err := Parse("", []byte(`
 InIfDescription = "Gi0/0/0/0"
