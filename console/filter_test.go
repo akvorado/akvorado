@@ -246,9 +246,9 @@ UNION DISTINCT
 			StatusCode: 200,
 			JSONInput:  helpers.M{"what": "value", "column": "outifboundary"},
 			JSONOutput: helpers.M{"completions": []helpers.M{
-				{"label": "internal", "detail": "network boundary", "quoted": false},
-				{"label": "external", "detail": "network boundary", "quoted": false},
-				{"label": "undefined", "detail": "network boundary", "quoted": false},
+				{"label": "undefined", "detail": "enum value", "quoted": false},
+				{"label": "external", "detail": "enum value", "quoted": false},
+				{"label": "internal", "detail": "enum value", "quoted": false},
 			}},
 		},
 		{
@@ -256,9 +256,9 @@ UNION DISTINCT
 			StatusCode: 200,
 			JSONInput:  helpers.M{"what": "value", "column": "flowdirection"},
 			JSONOutput: helpers.M{"completions": []helpers.M{
-				{"label": "ingress", "detail": "flow direction", "quoted": false},
-				{"label": "egress", "detail": "flow direction", "quoted": false},
-				{"label": "undefined", "detail": "flow direction", "quoted": false},
+				{"label": "undefined", "detail": "enum value", "quoted": false},
+				{"label": "ingress", "detail": "enum value", "quoted": false},
+				{"label": "egress", "detail": "enum value", "quoted": false},
 			}},
 		},
 		{
@@ -664,7 +664,7 @@ LIMIT 20`)).
 	config.CustomDictionaries = make(map[string]schema.CustomDict)
 	config.CustomDictionaries["test"] = schema.CustomDict{
 		Keys: []schema.CustomDictKey{
-			{Name: "SrcAddr", Type: "String"},
+			{Name: "SrcAddr"},
 		},
 		Attributes: []schema.CustomDictAttribute{
 			{Name: "csv_col_name", Type: "String", Label: "DimensionAttribute"},

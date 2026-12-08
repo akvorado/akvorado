@@ -86,9 +86,9 @@ func TestSchemaDump(t *testing.T) {
 	if err := yaml.Load(raw, &expected); err != nil {
 		t.Fatalf("yaml.Load(%q) error:\n%+v", expectedSchemaPath, err)
 	}
-	// Protobuf fields are internal, derived in finalize() and not serialized.
+	// These fields are derived in finalize() and not serialized
 	if diff := helpers.Diff(got, expected,
-		cmpopts.IgnoreFields(Column{}, "ProtobufIndex", "ProtobufType", "ProtobufRepeated")); diff != "" {
+		cmpopts.IgnoreFields(Column{}, "ValueKind", "ProtobufIndex", "ProtobufType", "ProtobufRepeated")); diff != "" {
 		t.Fatalf("Schema dump (-got, +want):\n%s", diff)
 	}
 }

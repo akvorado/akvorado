@@ -99,41 +99,6 @@ func (c *Component) migrateDatabase() error {
 		return err
 	}
 
-	// Prepare custom dictionary migrations
-	var dictMigrations []func(context.Context) error
-	for k, v := range c.d.Schema.GetCustomDictConfig() {
-		var attributes []sb.DictionaryAttribute
-		var keys []sb.Expr
-		for _, a := range v.Keys {
-			// This is a key. We need it in the schema and in primary keys.
-			attributes = append(attributes, sb.Attribute(a.Name, a.Type))
-			keys = append(keys, sb.Column(a.Name))
-		}
-
-		for _, a := range v.Attributes {
-			defaultValue := "None"
-			if a.Default != "" {
-				defaultValue = a.Default
-			}
-			// This is only an attribute. We only need it in the schema
-			attributes = append(attributes,
-				sb.Attribute(a.Name, a.Type).Default(defaultValue))
-		}
-		dictMigrations = append(dictMigrations, func(ctx context.Context) error {
-			return c.createDictionary(
-				ctx,
-				fmt.Sprintf("custom_dict_%s", k),
-				string(v.Layout),
-				attributes,
-				keys)
-		})
-	}
-	// Create custom dictionaries
-	err = c.wrapMigrations(ctx, dictMigrations...)
-	if err != nil {
-		return err
-	}
-
 	// Create the various non-raw flow tables
 	for _, resolution := range c.config.Resolutions {
 		err := c.wrapMigrations(ctx,

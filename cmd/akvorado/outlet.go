@@ -20,6 +20,7 @@ import (
 	"akvorado/common/schema"
 	"akvorado/outlet/clickhouse"
 	"akvorado/outlet/core"
+	"akvorado/outlet/customdict"
 	"akvorado/outlet/flow"
 	"akvorado/outlet/geoip"
 	"akvorado/outlet/kafkainput"
@@ -160,6 +161,13 @@ func outletStart(r *reporter.Reporter, config OutletConfiguration, checkOnly boo
 	if err != nil {
 		return fmt.Errorf("unable to initialize networks component: %w", err)
 	}
+	customDictComponent, err := customdict.New(r, customdict.Dependencies{
+		Daemon: daemonComponent,
+		Schema: schemaComponent,
+	})
+	if err != nil {
+		return fmt.Errorf("unable to initialize custom dictionaries component: %w", err)
+	}
 	clickhouseDBComponent, err := clickhousedb.New(r, config.ClickHouseDB, clickhousedb.Dependencies{
 		Daemon: daemonComponent,
 	})
@@ -189,6 +197,7 @@ func outletStart(r *reporter.Reporter, config OutletConfiguration, checkOnly boo
 		KafkaInput:  kafkaInputComponent,
 		KafkaOutput: kafkaOutputComponent,
 		Networks:    networksComponent,
+		CustomDict:  customDictComponent,
 		ClickHouse:  clickhouseComponent,
 		HTTP:        httpComponent,
 		Schema:      schemaComponent,
@@ -218,6 +227,7 @@ func outletStart(r *reporter.Reporter, config OutletConfiguration, checkOnly boo
 		kafkaOutputComponent,
 		geoipComponent,
 		networksComponent,
+		customDictComponent,
 		coreComponent,
 	}
 	return StartStopComponents(r, daemonComponent, components)

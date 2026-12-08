@@ -516,7 +516,7 @@ output provider */ = 'telia'`,
 	config.CustomDictionaries = make(map[string]schema.CustomDict)
 	config.CustomDictionaries["test"] = schema.CustomDict{
 		Keys: []schema.CustomDictKey{
-			{Name: "SrcAddr", Type: "String"},
+			{Name: "SrcAddr"},
 		},
 		Attributes: []schema.CustomDictAttribute{
 			{Name: "csv_col_name", Type: "String", Label: "DimensionAttribute"},
@@ -679,6 +679,8 @@ func TestInvalidFilter(t *testing.T) {
 		{Input: `SrcAS=785473854857857485784`},
 		{Input: `DstCommunities = 65536:1`},
 		{Input: `EType = ipv7`},
+		{Input: `InIfBoundary = ingress`},
+		{Input: `FlowDirection = external`},
 		{Input: `Proto = 100 AND`},
 		{Input: `AND Proto = 100`},
 		{Input: `Proto = 100AND Proto = 100`},
@@ -715,7 +717,7 @@ func TestInvalidFilter(t *testing.T) {
 	config.CustomDictionaries = make(map[string]schema.CustomDict)
 	config.CustomDictionaries["test"] = schema.CustomDict{
 		Keys: []schema.CustomDictKey{
-			{Name: "SrcAddr", Type: "string"},
+			{Name: "SrcAddr"},
 		},
 		Attributes: []schema.CustomDictAttribute{
 			{Name: "csv_col_name", Type: "string", Label: "DimensionAttribute"},

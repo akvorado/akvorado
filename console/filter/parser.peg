@@ -6,7 +6,9 @@
 
   import (
     "errors"
+    "fmt"
     "net/netip"
+    "slices"
     "strings"
 
     "akvorado/common/schema"
@@ -41,7 +43,7 @@ ConditionExpr "conditional" ←
   / ConditionPrefixExpr
   / ConditionMACExpr
   / ConditionStringExpr
-  / ConditionBoundaryExpr
+  / ConditionEnumExpr
   / ConditionUintExpr
   / ConditionArrayUintExpr
   / ConditionASExpr
@@ -49,7 +51,6 @@ ConditionExpr "conditional" ←
   / ConditionCommunitiesExpr
   / ConditionETypeExpr
   / ConditionProtoExpr
-  / ConditionDirectionExpr
   / !ColumnName %{errColumnName})
   //{errColumnName} ErrColumnName
 
@@ -130,14 +131,18 @@ RConditionStringExpr "condition on string" ←
   return condition{toString(operator), sb.Tuple(stringList(toSlice(value))...)}, nil
    }
 
-ConditionBoundaryExpr "condition on boundary" ←
+ConditionEnumExpr "condition on enum" ←
  column:(value:ColumnName
-           &{ return c.columnIsOfType(value, "boundary") }
+           &{ return c.columnIsOfType(value, "enum") }
             { return c.acceptColumn() }) _
  operator:("=" / "!=") _
- boundary:("external"i / "internal"i / "undefined"i) {
-  return sb.Op(c.column(column.(schema.Column)), toString(operator),
-    sb.String(strings.ToLower(toString(boundary)))), nil
+ value:([A-Za-z]+ !IdentStart { return string(c.text), nil }) {
+  col := column.(schema.Column)
+  v := strings.ToLower(value.(string))
+  if !slices.Contains(col.ClickHouseEnum, v) {
+    return nil, fmt.Errorf("expecting one of %s", strings.Join(col.ClickHouseEnum, ", "))
+  }
+  return sb.Op(c.column(col), toString(operator), sb.String(v)), nil
 }
 
 ColumnUint ←
@@ -270,16 +275,6 @@ RConditionProtoStrExpr "condition on protocol as string" ←
  / operator:InOperator _ '(' _ value:ListString _ ')' {
      return condition{toString(operator), sb.Tuple(stringList(toSlice(value))...)}, nil
    }
-
-ConditionDirectionExpr "condition on direction" ←
- column:(value:ColumnName
-           &{ return c.columnIsOfType(value, "direction") }
-            { return c.acceptColumn() }) _
- operator:("=" / "!=") _
- direction:("undefined"i / "ingress"i / "egress"i) {
-  return sb.Op(c.column(column.(schema.Column)), toString(operator),
-    sb.String(strings.ToLower(toString(direction)))), nil
-}
 
 IP "IP address" ← [0-9A-Fa-f:.]+ !IdentStart {
   ip, err := netip.ParseAddr(string(c.text))

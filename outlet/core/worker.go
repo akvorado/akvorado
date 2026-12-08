@@ -24,6 +24,7 @@ type worker struct {
 	cw      clickhouse.Worker
 	bf      *schema.FlowMessage
 	rawFlow pb.RawFlow
+	buf     []byte // scratch buffer for custom dictionaries
 
 	scaleRequestChan chan<- kafkainput.ScaleRequest
 }
@@ -99,6 +100,9 @@ func (w *worker) processIncomingFlow(ctx context.Context, data []byte) error {
 		// Update sampling rate to account for rate limiting
 		if samplingRateFactor > 1 {
 			w.bf.SamplingRate = uint64(float64(w.bf.SamplingRate) * samplingRateFactor)
+		}
+		if w.c.d.CustomDict != nil {
+			w.buf = w.c.d.CustomDict.Enrich(w.bf, w.buf)
 		}
 
 		// If we have HTTP clients, send to them too

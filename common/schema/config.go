@@ -79,34 +79,12 @@ type CustomDict struct {
 	Keys       []CustomDictKey       `validate:"required,dive"`
 	Attributes []CustomDictAttribute `validate:"required,dive"`
 	Source     string                `validate:"required"`
-	Layout     CustomDictLayout      `validate:"required"`
 	Dimensions []string              `validate:"required"`
-}
-
-// CustomDictLayout is the layout of a custom dictionary. It uses the same names
-// as ClickHouse.
-type CustomDictLayout string
-
-// UnmarshalText validates and sets a layout from its text representation.
-// "iptrie" is accepted as an alias for "ip_trie": this was the only accepted
-// spelling before, but ClickHouse never understood it.
-func (l *CustomDictLayout) UnmarshalText(input []byte) error {
-	layout := CustomDictLayout(input)
-	if layout == "iptrie" {
-		layout = "ip_trie"
-	}
-	switch layout {
-	case "hashed", "complex_key_hashed", "ip_trie":
-		*l = layout
-		return nil
-	}
-	return fmt.Errorf("unknown dictionary layout %q: use hashed, complex_key_hashed, or ip_trie", input)
 }
 
 // CustomDictKey represents a single key (matching) column of a custom dictionary
 type CustomDictKey struct {
 	Name                 string `validate:"required,alphanum"`
-	Type                 string `validate:"required,oneof=String UInt8 UInt16 UInt32 UInt64 IPv6"`
 	MatchDimension       string `validate:"omitempty,alphanum"`
 	MatchDimensionSuffix string `validate:"omitempty,alphanum"`
 }
@@ -177,20 +155,6 @@ func (c *Component) GetSkipIndexes() map[ColumnKey]SkipIndexType {
 	return c.c.Indexes
 }
 
-// DefaultCustomDictConfiguration is the default config for a CustomDict
-func DefaultCustomDictConfiguration() CustomDict {
-	return CustomDict{
-		Layout: "hashed",
-	}
-}
-
-// DefaultCustomDictKeyConfiguration is the default config for a CustomDictKey
-func DefaultCustomDictKeyConfiguration() CustomDictKey {
-	return CustomDictKey{
-		Type: "String",
-	}
-}
-
 // DefaultCustomDictAttributeConfiguration is the default config for a CustomDictAttribute
 func DefaultCustomDictAttributeConfiguration() CustomDictAttribute {
 	return CustomDictAttribute{
@@ -200,9 +164,7 @@ func DefaultCustomDictAttributeConfiguration() CustomDictAttribute {
 
 func init() {
 	helpers.RegisterMapstructureUnmarshallerHook(
-		helpers.DefaultValuesUnmarshallerHook(DefaultCustomDictConfiguration()))
-	helpers.RegisterMapstructureUnmarshallerHook(
-		helpers.DefaultValuesUnmarshallerHook(DefaultCustomDictKeyConfiguration()))
-	helpers.RegisterMapstructureUnmarshallerHook(
 		helpers.DefaultValuesUnmarshallerHook(DefaultCustomDictAttributeConfiguration()))
+	helpers.RegisterMapstructureDeprecatedFields[CustomDict]("Layout")
+	helpers.RegisterMapstructureDeprecatedFields[CustomDictKey]("Type")
 }

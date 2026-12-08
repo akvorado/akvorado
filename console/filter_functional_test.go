@@ -29,10 +29,9 @@ func TestFilterCompleteClickHouse(t *testing.T) {
 	}
 	config.CustomDictionaries = map[string]schema.CustomDict{
 		"test": {
-			Keys:       []schema.CustomDictKey{{Name: "addr", Type: "String"}},
+			Keys:       []schema.CustomDictKey{{Name: "addr"}},
 			Attributes: []schema.CustomDictAttribute{{Name: "role", Type: "String"}},
 			Source:     "test.csv",
-			Layout:     "hashed",
 			Dimensions: []string{"DstAddr"},
 		},
 	}

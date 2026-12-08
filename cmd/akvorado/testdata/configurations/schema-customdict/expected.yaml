@@ -4,10 +4,8 @@ paths:
     customdictionaries:
       test:
         source: test.csv
-        layout: hashed
         keys:
           - name: addr
-            type: String
             matchdimension: ""
             matchdimensionsuffix: ""
         attributes:
@@ -29,10 +27,8 @@ paths:
     customdictionaries:
       test:
         source: test.csv
-        layout: hashed
         keys:
           - name: addr
-            type: String
             matchdimension: ""
             matchdimensionsuffix: ""
         attributes:

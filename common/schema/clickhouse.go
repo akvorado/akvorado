@@ -187,6 +187,18 @@ func (bf *FlowMessage) AppendUint(columnKey ColumnKey, value uint64) {
 	case *proto.ColEnum8:
 		col.Append(proto.Enum8(value))
 		bf.appendDebug(columnKey, uint8(value))
+	case *proto.ColLowCardinality[uint64]:
+		col.Append(value)
+		bf.appendDebug(columnKey, value)
+	case *proto.ColLowCardinality[uint32]:
+		col.Append(uint32(value))
+		bf.appendDebug(columnKey, uint32(value))
+	case *proto.ColLowCardinality[uint16]:
+		col.Append(uint16(value))
+		bf.appendDebug(columnKey, uint16(value))
+	case *proto.ColLowCardinality[uint8]:
+		col.Append(uint8(value))
+		bf.appendDebug(columnKey, uint8(value))
 	default:
 		panic(fmt.Sprintf("unhandled uint type %q", col.Type()))
 	}
@@ -332,6 +344,14 @@ func (bf *FlowMessage) appendDefaultValues() {
 			}
 		case *proto.ColLowCardinality[proto.IPv6]:
 			col.Append(proto.IPv6{})
+		case *proto.ColLowCardinality[uint64]:
+			col.Append(0)
+		case *proto.ColLowCardinality[uint32]:
+			col.Append(0)
+		case *proto.ColLowCardinality[uint16]:
+			col.Append(0)
+		case *proto.ColLowCardinality[uint8]:
+			col.Append(0)
 		case *proto.ColArr[uint32]:
 			col.Append([]uint32{})
 		case *proto.ColArr[proto.UInt128]:
@@ -371,6 +391,14 @@ func (bf *FlowMessage) Undo() {
 		case *proto.ColFixedStr:
 			col.Buf = col.Buf[:len(col.Buf)-col.Size]
 		case *proto.ColLowCardinality[proto.IPv6]:
+			col.Values = col.Values[:len(col.Values)-1]
+		case *proto.ColLowCardinality[uint64]:
+			col.Values = col.Values[:len(col.Values)-1]
+		case *proto.ColLowCardinality[uint32]:
+			col.Values = col.Values[:len(col.Values)-1]
+		case *proto.ColLowCardinality[uint16]:
+			col.Values = col.Values[:len(col.Values)-1]
+		case *proto.ColLowCardinality[uint8]:
 			col.Values = col.Values[:len(col.Values)-1]
 		case *proto.ColArr[uint32]:
 			l := len(col.Offsets)

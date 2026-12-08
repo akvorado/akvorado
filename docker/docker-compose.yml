@@ -187,6 +187,7 @@ services:
     command: outlet http://akvorado-orchestrator:8080
     volumes:
       - akvorado-run:/run/akvorado
+      - ../config:/etc/akvorado:ro
       - akvorado-geoip:/usr/share/GeoIP:ro
     environment:
       AKVORADO_CFG_OUTLET_METADATA_CACHEPERSISTFILE: /run/akvorado/metadata.cache

@@ -1035,17 +1035,17 @@ Indexes are idempotent: changing the type or removing an entry will cause
 
 You can add custom dimensions to be looked up via a dictionary. This is useful
 to enrich your flow with additional information not possible to get in the
-classifier. This works by providing the database with a CSV file containing the
-values.
+classifier. This works by providing the outlet with a CSV file containing the
+values. The outlet reads the file and reloads it when it changes. With Docker
+Compose, the `config/` directory is available as `/etc/akvorado` in the outlet
+container.
 
 ```yaml
 schema:
   custom-dictionaries:
     ips:
-      layout: complex_key_hashed
       keys:
         - name: addr
-          type: String
       attributes:
         - name: role
           type: String
@@ -1063,26 +1063,25 @@ put it in the `config/` directory) with the following format:
 ```csv
 addr,role
 2001:db8::1,ExampleRole
+192.0.2.0/24,OtherRole
 ```
-
-> [!NOTE]
-> For IPv4 addresses, you need to use `::ffff:a.b.c.d`. Internally, Akvorado
-> uses only IPv6 addresses.
 
 If `SrcAddr` has the value `2001:db8::1` (matches the key), the dimension
 `SrcAddrIPRole` will be set to `ExampleRole`. Independently, if `DstAddr` has
 the value `2001:db8::1`, the dimension `DstAddrIPRole` will be set to
-`ExampleRole`.
+`ExampleRole`. Keys are parsed as the matched dimensions: here, as IP addresses.
+All the dimensions matched by a key must have the same type. When the only key
+of the dictionary is an IP address, it can also contain prefixes.
 
 All other IPs will get "DefaultRole" in their `SrcAddrIPRole`/`DstAddrIPRole`
 dimension.
 
-The `label` and `default` keys are optional.
+The `label` and `default` keys are optional. Without `default`, an attribute is
+empty when there is no match.
 
-The `layout` key selects how ClickHouse stores the dictionary: `hashed` (the
-default) for a single key, `complex_key_hashed` for one or more keys, or
-`ip_trie` for a single `String` key containing a prefix, like `2001:db8::/32`,
-matched against an IP address dimension.
+The matched dimensions must be provided by the outlet: it is not possible to
+match a dimension computed by ClickHouse, like `SrcNetPrefix`, or another custom
+dimension.
 
 It is possible to add the same dictionary to multiple dimensions, usually for
 the "Input" and "Output"-direction.
@@ -1095,17 +1094,14 @@ specifing `match-dimension` or `match-dimension-suffix`:
 schema:
   custom-dictionaries:
     interfaces:
-      layout: complex_key_hashed
       dimensions:
         - OutIf
         - InIf
       keys:
         - name: agent
-          type: String
           # CSV column “agent” matches the ExporterAddress dimension
           match-dimension: ExporterAddress
         - name: interface
-          type: String
           # CSV column “interface” matches matches either OUtIfName or InIfName
           match-dimension-suffix: Name
       attributes:

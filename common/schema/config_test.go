@@ -4,72 +4,45 @@
 package schema_test
 
 import (
+	"fmt"
 	"testing"
 
 	"akvorado/common/helpers"
 	"akvorado/common/schema"
 )
 
-func TestCustomDictLayoutDecode(t *testing.T) {
-	// An empty layout means the key is absent from the configuration.
+func TestCustomDictDeprecatedDecode(t *testing.T) {
+	// The layout and the type of keys are not used anymore. Any value is
+	// accepted.
 	customDict := func(layout string) func() any {
 		return func() any {
-			dict := helpers.M{
-				"keys":       []helpers.M{{"name": "addr"}},
+			return helpers.M{"custom-dictionaries": helpers.M{"test": helpers.M{
+				"keys":       []helpers.M{{"name": "addr", "type": "UInt32"}},
 				"attributes": []helpers.M{{"name": "role"}},
 				"source":     "test.csv",
 				"dimensions": []string{"SrcAddr"},
-			}
-			if layout != "" {
-				dict["layout"] = layout
-			}
-			return helpers.M{"custom-dictionaries": helpers.M{"test": dict}}
+				"layout":     layout,
+			}}}
 		}
 	}
-	expected := func(layout schema.CustomDictLayout) schema.Configuration {
-		config := schema.DefaultConfiguration()
-		config.CustomDictionaries = map[string]schema.CustomDict{
-			"test": {
-				Layout:     layout,
-				Keys:       []schema.CustomDictKey{{Name: "addr", Type: "String"}},
-				Attributes: []schema.CustomDictAttribute{{Name: "role", Type: "String"}},
-				Source:     "test.csv",
-				Dimensions: []string{"SrcAddr"},
-			},
-		}
-		return config
-	}
-	helpers.TestConfigurationDecode(t, helpers.ConfigurationDecodeCases{
-		{
-			Pos:           helpers.Mark(),
-			Description:   "default layout",
-			Initial:       func() any { return schema.DefaultConfiguration() },
-			Configuration: customDict(""),
-			Expected:      expected("hashed"),
-		}, {
-			Pos:           helpers.Mark(),
-			Description:   "complex_key_hashed layout",
-			Initial:       func() any { return schema.DefaultConfiguration() },
-			Configuration: customDict("complex_key_hashed"),
-			Expected:      expected("complex_key_hashed"),
-		}, {
-			Pos:           helpers.Mark(),
-			Description:   "ip_trie layout",
-			Initial:       func() any { return schema.DefaultConfiguration() },
-			Configuration: customDict("ip_trie"),
-			Expected:      expected("ip_trie"),
-		}, {
-			Pos:           helpers.Mark(),
-			Description:   "iptrie layout (compatibility)",
-			Initial:       func() any { return schema.DefaultConfiguration() },
-			Configuration: customDict("iptrie"),
-			Expected:      expected("ip_trie"),
-		}, {
-			Pos:           helpers.Mark(),
-			Description:   "unknown layout",
-			Initial:       func() any { return schema.DefaultConfiguration() },
-			Configuration: customDict("range_hashed"),
-			Error:         true,
+	expected := schema.DefaultConfiguration()
+	expected.CustomDictionaries = map[string]schema.CustomDict{
+		"test": {
+			Keys:       []schema.CustomDictKey{{Name: "addr"}},
+			Attributes: []schema.CustomDictAttribute{{Name: "role", Type: "String"}},
+			Source:     "test.csv",
+			Dimensions: []string{"SrcAddr"},
 		},
-	})
+	}
+	cases := helpers.ConfigurationDecodeCases{}
+	for _, layout := range []string{"hashed", "complex_key_hashed", "ip_trie", "iptrie"} {
+		cases = append(cases, helpers.ConfigurationDecodeCases{{
+			Pos:           helpers.Mark(),
+			Description:   fmt.Sprintf("%s layout", layout),
+			Initial:       func() any { return schema.DefaultConfiguration() },
+			Configuration: customDict(layout),
+			Expected:      expected,
+		}}...)
+	}
+	helpers.TestConfigurationDecode(t, cases)
 }
