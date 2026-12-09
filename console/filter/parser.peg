@@ -328,7 +328,8 @@ ListASN "list of AS numbers" ←
    head:ASN _ ',' _ tail:ListASN { return append([]any{head}, toSlice(tail)...), nil }
  / value:ASN { return []any{value}, nil }
 
-Community "community" ← value1:Unsigned16 ":" value2:Unsigned16 !IdentStart !":" {
+// Let the large-community rule handle three-part values before checking 16-bit fields.
+Community "community" ← !([0-9]+ ":" [0-9]+ ":") value1:Unsigned16 ":" value2:Unsigned16 !IdentStart !":" {
   return (uint32(value1.(uint16)) << 16) + uint32(value2.(uint16)), nil
 }
 LargeCommunity "large community" ← value1:Unsigned32 ":" value2:Unsigned32 ":" value3:Unsigned32 !IdentStart !":" {
