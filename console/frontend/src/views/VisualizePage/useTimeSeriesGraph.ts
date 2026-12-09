@@ -3,8 +3,8 @@
 
 import {
   ref,
+  shallowRef,
   watch,
-  computed,
   onMounted,
   nextTick,
   type Ref,
@@ -93,10 +93,15 @@ export function useTimeSeriesGraph(
 ) {
   const chartComponent = ref<typeof VChart | null>(null);
 
-  const option = computed((): ECOption => {
-    void selectedTimezone.value;
-    return { ...commonGraph, ...graph.value };
-  });
+  // Timezone change should trigger a redraw
+  const option = shallowRef<ECOption>({});
+  watch(
+    [graph, selectedTimezone] as const,
+    () => {
+      option.value = { ...commonGraph, ...graph.value };
+    },
+    { immediate: true },
+  );
 
   // Enable and handle brush
   const isTouchScreen = useMediaQuery("(pointer: coarse)");
