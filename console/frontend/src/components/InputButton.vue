@@ -25,7 +25,7 @@
       'py-1 text-xs focus:ring-2': size === 'small',
       'py-2.5 text-sm focus:ring-4': size === 'normal',
     }"
-    class="inline-flex px-2 cursor-pointer items-center rounded-lg text-center transition-colors duration-200 focus:outline-none"
+    class="inline-flex px-2 items-center rounded-lg text-center transition-colors duration-200 focus:outline-none"
   >
     <LoadingSpinner
       v-if="loading"

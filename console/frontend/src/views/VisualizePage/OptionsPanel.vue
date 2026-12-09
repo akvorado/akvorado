@@ -15,7 +15,7 @@
       "
     >
       <button
-        class="flex h-4 w-4 cursor-pointer items-center justify-center rounded-full bg-white shadow transition-transform duration-100 hover:bg-gray-300 dark:bg-gray-900 dark:shadow-white/10 dark:hover:bg-black lg:translate-x-1/2 lg:translate-y-0"
+        class="flex h-4 w-4 items-center justify-center rounded-full bg-white shadow transition-transform duration-100 hover:bg-gray-300 dark:bg-gray-900 dark:shadow-white/10 dark:hover:bg-black lg:translate-x-1/2 lg:translate-y-0"
         :class="open ? 'translate-y-1/2' : '-translate-y-1/2'"
         @click="open = !open"
       >
@@ -96,7 +96,7 @@
                 type="button"
                 title="Zoom out"
                 :disabled="timeRange?.errors"
-                class="cursor-pointer text-gray-400 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-gray-400 dark:hover:text-gray-200 dark:disabled:hover:text-gray-400"
+                class="text-gray-400 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-gray-400 dark:hover:text-gray-200 dark:disabled:hover:text-gray-400"
                 @click="timeRangeInput?.zoomOut()"
               >
                 <ZoomOutIcon class="h-4 w-4" aria-hidden="true" />
@@ -138,7 +138,7 @@
               type="button"
               title="Reverse direction"
               :disabled="!!dimensions?.errors"
-              class="cursor-pointer text-gray-400 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-gray-400 dark:hover:text-gray-200 dark:disabled:hover:text-gray-400"
+              class="text-gray-400 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-gray-400 dark:hover:text-gray-200 dark:disabled:hover:text-gray-400"
               @click="reverseDimensions()"
             >
               <SwitchHorizontalIcon class="h-4 w-4" aria-hidden="true" />
@@ -158,7 +158,7 @@
                 type="button"
                 title="Reverse direction"
                 :disabled="!!filter?.errors"
-                class="cursor-pointer text-gray-400 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-gray-400 dark:hover:text-gray-200 dark:disabled:hover:text-gray-400"
+                class="text-gray-400 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-gray-400 dark:hover:text-gray-200 dark:disabled:hover:text-gray-400"
                 @click="reverseFilter()"
               >
                 <SwitchHorizontalIcon class="h-4 w-4" aria-hidden="true" />

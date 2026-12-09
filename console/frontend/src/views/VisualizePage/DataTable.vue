@@ -38,7 +38,7 @@
               <button
                 type="button"
                 title="Download the table as CSV"
-                class="h-4 cursor-pointer rounded align-top hover:bg-gray-200 hover:text-gray-900 print:hidden dark:hover:bg-gray-600 dark:hover:text-white"
+                class="h-4 rounded align-top hover:bg-gray-200 hover:text-gray-900 print:hidden dark:hover:bg-gray-600 dark:hover:text-white"
                 @click="downloadCSV"
               >
                 <DownloadIcon class="h-4 w-4" aria-hidden="true" />
@@ -60,7 +60,7 @@
             >
               <button
                 type="button"
-                class="inline-flex cursor-pointer items-center gap-1 align-top uppercase hover:text-gray-900 dark:hover:text-white"
+                class="inline-flex items-center gap-1 align-top uppercase hover:text-gray-900 dark:hover:text-white"
                 :title="`Sort by ${column.name}`"
                 @click="toggleSort(idx)"
               >
@@ -92,7 +92,7 @@
                 <button
                   v-if="row.color"
                   type="button"
-                  class="h-5 w-5 rounded border-2 enabled:cursor-pointer"
+                  class="h-5 w-5 rounded border-2"
                   :style="{
                     backgroundColor: isHidden(row.index)
                       ? 'transparent'
@@ -120,7 +120,7 @@
                   type="button"
                   title="Filter on this row"
                   aria-haspopup="menu"
-                  class="h-5 cursor-pointer rounded text-gray-400 hover:bg-gray-200 hover:text-gray-700 print:hidden dark:hover:bg-gray-600 dark:hover:text-gray-100"
+                  class="h-5 rounded text-gray-400 hover:bg-gray-200 hover:text-gray-700 print:hidden dark:hover:bg-gray-600 dark:hover:text-gray-100"
                   @click="selectRow(row.dimensions, $event)"
                 >
                   <DotsVerticalIcon class="h-5 w-5" aria-hidden="true" />
