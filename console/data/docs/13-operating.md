@@ -156,6 +156,28 @@ FORMAT Vertical
 base](https://kb.altinity.com/altinity-kb-useful-queries/query_log/)
 contains other useful queries.
 
+### Interface capacity
+
+The `exporters` table keeps the last known attributes of each interface seen in
+the flows during the last day. To get the capacity by connectivity, provider,
+and exporter, use this query:
+
+```sql
+SELECT IfConnectivity, IfProvider, ExporterName,
+       count() AS interfaces,
+       sum(IfSpeed)/1000 AS gbps
+FROM (
+  SELECT IfConnectivity, IfProvider, ExporterName, IfSpeed
+  FROM exporters FINAL
+  WHERE IfBoundary = 'external'
+)
+GROUP BY ROLLUP(IfConnectivity, IfProvider, ExporterName)
+ORDER BY IfConnectivity, IfProvider, ExporterName
+SETTINGS group_by_use_nulls = 1
+```
+
+Rows with `NULL` values are subtotals. The last row is the grand total.
+
 ### Old tables
 
 Tables that are not used anymore may still exist. Check with `SHOW TABLES`. You can
