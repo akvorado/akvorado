@@ -4,7 +4,7 @@
 <template>
   <Popover class="relative px-2" as="div">
     <PopoverButton
-      class="flex rounded-full bg-gray-200 focus:ring-2 focus:ring-blue-300 dark:focus:ring-blue-800"
+      class="flex cursor-pointer rounded-full bg-gray-200 focus:ring-2 focus:ring-blue-300 dark:focus:ring-blue-800"
     >
       <span class="sr-only">Open user menu</span>
       <img class="h-10 w-10 rounded-full" :src="avatarURL" alt="User avatar" />
