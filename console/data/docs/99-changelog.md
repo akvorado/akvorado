@@ -10,6 +10,10 @@ identified with a specific icon:
 - 🩹: bug fix
 - 🌱: miscellaneous change
 
+## Unreleased
+
+- 💥 *outlet*: get interface names, descriptions, and speeds of Nokia SR OS router interfaces (base router and VPRNs) from `TIMETRA-VRTR-MIB`, do not enable `cflowd use-vrtr-if-index`
+
 ## 2026.12.0 - 2026-12-02
 
 - 💥 *demo-exporter*: replace the spec-based flow generation with a generative neural network
