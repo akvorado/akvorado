@@ -564,16 +564,17 @@ Or, add it to apply-groups that are probably already in place:
 
 ### SNMP
 
-Nokia routers running SR OS use a different interface index in their flow
-records than the SNMP interface index that is usually used by other devices. To
-fix this, you need to use `cflowd use-vrtr-if-index`. You can find more
-information in [Nokia's
-documentation](https://infocenter.nokia.com/public/7750SR140R4/topic/com.sr.router.config/html/cflowd_cli.html#tgardner5iexrn6muno).
+Nokia routers running SR OS use the system-wide index of router interfaces in
+their flow records, not an IF-MIB index. The SNMP provider maps this index to
+the router interface with `TIMETRA-VRTR-MIB` and gets its name, description, and
+speed. This works for interfaces in the base router and in VPRNs. Keep the
+default cflowd configuration: do not enable `cflowd use-vrtr-if-index`.
 
 ### gNMI
 
-Instead of SNMP, you can use gNMI. The interface index challenge (see `SNMP`
-above) also applies. See this
+Instead of SNMP, you can use gNMI. The flow records use the `system-if-index` of
+router interfaces. SR OS does not provide a speed for router interfaces through
+gNMI. See this
 [discussion](https://github.com/akvorado/akvorado/discussions/1275) for more
 details and possible workarounds.
 

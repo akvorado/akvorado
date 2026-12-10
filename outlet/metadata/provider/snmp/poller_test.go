@@ -371,3 +371,94 @@ func TestPoller(t *testing.T) {
 		})
 	}
 }
+
+func TestPollerSROS(t *testing.T) {
+	r := reporter.NewMock(t)
+	oid := func(o string, kind gosnmp.Asn1BER, value any) *GoSNMPServer.PDUValueControlItem {
+		return &GoSNMPServer.PDUValueControlItem{
+			OID:   o,
+			Type:  kind,
+			OnGet: func() (any, error) { return value, nil },
+		}
+	}
+	master := GoSNMPServer.MasterAgent{
+		SubAgents: []*GoSNMPServer.SubAgent{
+			{
+				CommunityIDs: []string{"private"},
+				OIDs: []*GoSNMPServer.PDUValueControlItem{
+					oid("1.3.6.1.2.1.1.5.0", gosnmp.OctetString, "edge1"),
+					// Global index 1: Base (1), interface 3
+					oid("1.3.6.1.4.1.6527.3.1.2.3.37.1.1.1", gosnmp.Gauge32, uint(1)),
+					oid("1.3.6.1.4.1.6527.3.1.2.3.37.1.2.1", gosnmp.Integer, 3),
+					oid("1.3.6.1.4.1.6527.3.1.2.3.4.1.4.1.3", gosnmp.OctetString, "router-a"),
+					oid("1.3.6.1.4.1.6527.3.1.2.3.4.1.34.1.3", gosnmp.OctetString, "Core: router-a"),
+					oid("1.3.6.1.4.1.6527.3.1.2.3.54.1.103.1.3", gosnmp.Counter64, uint64(100_000_000_000)),
+					// Global index 257: VPRN (2), interface 2, empty description
+					oid("1.3.6.1.4.1.6527.3.1.2.3.37.1.1.257", gosnmp.Gauge32, uint(2)),
+					oid("1.3.6.1.4.1.6527.3.1.2.3.37.1.2.257", gosnmp.Integer, 2),
+					oid("1.3.6.1.4.1.6527.3.1.2.3.4.1.4.2.2", gosnmp.OctetString, "cogent-1"),
+					oid("1.3.6.1.4.1.6527.3.1.2.3.4.1.34.2.2", gosnmp.OctetString, ""),
+					oid("1.3.6.1.4.1.6527.3.1.2.3.54.1.103.2.2", gosnmp.Counter64, uint64(10_000_000_000)),
+					// Global index 258: deleted interface, no mapping
+				},
+			},
+		},
+	}
+	server := GoSNMPServer.NewSNMPServer(master)
+	if err := server.ListenUDP("udp", "127.0.0.1:0"); err != nil {
+		t.Fatalf("ListenUDP() err:\n%+v", err)
+	}
+	_, portStr, err := net.SplitHostPort(server.Address().String())
+	if err != nil {
+		panic(err)
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil {
+		panic(err)
+	}
+	go server.ServeForever()
+	defer server.Shutdown()
+
+	config := Configuration{
+		PollerRetries: 2,
+		PollerTimeout: 100 * time.Millisecond,
+		Credentials: helpers.MustNewSubnetMap(map[string]Credentials{
+			"::/0": {Communities: []string{"private"}},
+		}),
+		Ports: helpers.MustNewSubnetMap(map[string]uint16{
+			"::/0": uint16(port),
+		}),
+	}
+	p, err := config.New(t.Context(), r)
+	if err != nil {
+		t.Fatalf("New() error:\n%+v", err)
+	}
+
+	lo := netip.MustParseAddr("::ffff:127.0.0.1")
+	got := []string{}
+	for _, ifIndex := range []uint{1, 257, 258} {
+		answer, _ := p.Query(t.Context(), provider.Query{ExporterIP: lo, IfIndex: ifIndex})
+		got = append(got, fmt.Sprintf("%v %s %d %s %s %d",
+			answer.Found, answer.Exporter.Name, ifIndex,
+			answer.Interface.Name, answer.Interface.Description, answer.Interface.Speed))
+	}
+	if diff := helpers.Diff(got, []string{
+		"true edge1 1 router-a Core: router-a 100000",
+		"true edge1 257 cogent-1  10000",
+		"false  258   0",
+	}); diff != "" {
+		t.Fatalf("Poll() (-got, +want):\n%s", diff)
+	}
+
+	gotMetrics := r.GetMetrics("akvorado_outlet_metadata_provider_snmp_poller_", "error_", "success_")
+	expectedMetrics := map[string]string{
+		`error_requests_total{error="ifdescr missing",exporter="127.0.0.1"}`: "1", // 258
+		`error_requests_total{error="ifname missing",exporter="127.0.0.1"}`:  "1", // 258
+		`error_requests_total{error="ifalias missing",exporter="127.0.0.1"}`: "1", // 258
+		`error_requests_total{error="ifspeed missing",exporter="127.0.0.1"}`: "1", // 258
+		`success_requests_total{exporter="127.0.0.1"}`:                       "2", // 1+257
+	}
+	if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
+		t.Fatalf("Metrics (-got, +want):\n%s", diff)
+	}
+}

@@ -120,14 +120,6 @@ func (p *Provider) Poll(ctx context.Context, exporter, agent netip.Addr, port ui
 		return provider.Answer{}, err
 	}
 	defer g.Conn.Close()
-	requests := []string{
-		"1.3.6.1.2.1.1.5.0",                                // sysName
-		fmt.Sprintf("1.3.6.1.2.1.2.2.1.2.%d", ifIndex),     // ifDescr
-		fmt.Sprintf("1.3.6.1.2.1.31.1.1.1.1.%d", ifIndex),  // ifName
-		fmt.Sprintf("1.3.6.1.2.1.31.1.1.1.18.%d", ifIndex), // ifAlias
-		fmt.Sprintf("1.3.6.1.2.1.31.1.1.1.15.%d", ifIndex), // ifSpeed
-	}
-	var results []gosnmp.SnmpPDU
 
 	logError := func(err error) error {
 		p.metrics.errors.WithLabelValues(exporterStr, "get").Inc()
@@ -137,87 +129,92 @@ func (p *Provider) Poll(ctx context.Context, exporter, agent netip.Addr, port ui
 		return err
 	}
 
-	// performGET sends a single GET request and merges its result into results
-	// on success. When canError is true, a non-fatal failure is reported as a
-	// hard error (use it on the last attempt when no prior attempt has
-	// succeeded).
-	//
-	//   ok    err     meaning
-	//   ----  ------  -------------------------------------------------
-	//   true  nil     GET succeeded, results updated
-	//   false nil     attempt failed but canError is unset
-	//   false non-nil fatal error
-	performGET := func(canError bool) (bool, error) {
-		currentResult, err := g.Get(requests)
-		if errors.Is(err, context.Canceled) {
-			return false, err
-		}
-		if err != nil {
-			if canError {
-				return false, logError(err)
+	// get sends a GET request for the provided OIDs and returns their values.
+	get := func(requests []string) ([]gosnmp.SnmpPDU, error) {
+		var results []gosnmp.SnmpPDU
+
+		// performGET sends a single GET request and merges its result into
+		// results on success. When canError is true, a non-fatal failure is
+		// reported as a hard error (use it on the last attempt when no prior
+		// attempt has succeeded).
+		//
+		//   ok    err     meaning
+		//   ----  ------  -------------------------------------------------
+		//   true  nil     GET succeeded, results updated
+		//   false nil     attempt failed but canError is unset
+		//   false non-nil fatal error
+		performGET := func(canError bool) (bool, error) {
+			currentResult, err := g.Get(requests)
+			if errors.Is(err, context.Canceled) {
+				return false, err
 			}
-			return false, nil
-		}
-		if currentResult.Error != gosnmp.NoError && currentResult.ErrorIndex == 0 {
-			// There is some error affecting the whole request
-			if canError {
-				return false, logError(fmt.Errorf("SNMP error %s(%d)", currentResult.Error, currentResult.Error))
+			if err != nil {
+				if canError {
+					return false, logError(err)
+				}
+				return false, nil
 			}
-			return false, nil
-		}
-		if len(currentResult.Variables) != len(requests) {
-			if canError {
-				return false, logError(errors.New("SNMP mismatch on variable lengths"))
+			if currentResult.Error != gosnmp.NoError && currentResult.ErrorIndex == 0 {
+				// There is some error affecting the whole request
+				if canError {
+					return false, logError(fmt.Errorf("SNMP error %s(%d)", currentResult.Error, currentResult.Error))
+				}
+				return false, nil
 			}
-			return false, nil
+			if len(currentResult.Variables) != len(requests) {
+				if canError {
+					return false, logError(errors.New("SNMP mismatch on variable lengths"))
+				}
+				return false, nil
+			}
+			if results == nil {
+				results = slices.Clone(currentResult.Variables)
+			} else {
+				for idx := range results {
+					switch results[idx].Type {
+					case gosnmp.NoSuchInstance, gosnmp.NoSuchObject, gosnmp.Null:
+						// Current result is incomplete, use this value
+						results[idx] = currentResult.Variables[idx]
+					}
+				}
+			}
+			return true, nil
 		}
-		if results == nil {
-			results = slices.Clone(currentResult.Variables)
+
+		if g.Version == gosnmp.Version3 {
+			// For SNMPv3, performs a single attempt.
+			ok, err := performGET(true)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				p.storeV3Cache(usm, exporter)
+			}
 		} else {
-			for idx := range results {
-				switch results[idx].Type {
-				case gosnmp.NoSuchInstance, gosnmp.NoSuchObject, gosnmp.Null:
-					// Current result is incomplete, use this value
-					results[idx] = currentResult.Variables[idx]
+			// For SNMPv2, try each community and merge their results: a
+			// community with partial access can be filled in by another
+			// one.
+			success := false
+			for idx, community := range communities {
+				g.Community = community
+				// Fatal error if last community and no success.
+				canError := idx == len(communities)-1 && !success
+				ok, err := performGET(canError)
+				if err != nil {
+					return nil, err
+				}
+				if ok {
+					success = true
 				}
 			}
 		}
-		return true, nil
+		return results, nil
 	}
 
-	if g.Version == gosnmp.Version3 {
-		// For SNMPv3, performs a single attempt.
-		ok, err := performGET(true)
-		if err != nil {
-			return provider.Answer{}, err
-		}
-		if ok {
-			p.storeV3Cache(usm, exporter)
-		}
-	} else {
-		// For SNMPv2, try each community and merge their results: a
-		// community with partial access can be filled in by another
-		// one.
-		success := false
-		for idx, community := range communities {
-			g.Community = community
-			// Fatal error if last community and no success.
-			canError := idx == len(communities)-1 && !success
-			ok, err := performGET(canError)
-			if err != nil {
-				return provider.Answer{}, err
-			}
-			if ok {
-				success = true
-			}
-		}
-	}
-	p.metrics.times.WithLabelValues(exporterStr).Observe(time.Since(start).Seconds())
-
-	processStr := func(idx int, what string) (string, bool) {
-		switch results[idx].Type {
+	processStr := func(pdu gosnmp.SnmpPDU, what string) (string, bool) {
+		switch pdu.Type {
 		case gosnmp.OctetString:
-			return string(results[idx].Value.([]byte)), true
+			return string(pdu.Value.([]byte)), true
 		case gosnmp.NoSuchInstance, gosnmp.NoSuchObject, gosnmp.Null:
 			p.metrics.errors.WithLabelValues(exporterStr, fmt.Sprintf("%s missing", what)).Inc()
 			return "", false
@@ -226,10 +223,18 @@ func (p *Provider) Poll(ctx context.Context, exporter, agent netip.Addr, port ui
 			return "", false
 		}
 	}
-	processUint := func(idx int, what string) (uint, bool) {
-		switch results[idx].Type {
-		case gosnmp.Gauge32:
-			return results[idx].Value.(uint), true
+	toUint := func(pdu gosnmp.SnmpPDU) (uint, bool) {
+		switch pdu.Type {
+		case gosnmp.Integer, gosnmp.Gauge32, gosnmp.Counter64:
+			return uint(gosnmp.ToBigInt(pdu.Value).Uint64()), true
+		}
+		return 0, false
+	}
+	processUint := func(pdu gosnmp.SnmpPDU, what string) (uint, bool) {
+		if value, ok := toUint(pdu); ok {
+			return value, true
+		}
+		switch pdu.Type {
 		case gosnmp.NoSuchInstance, gosnmp.NoSuchObject, gosnmp.Null:
 			p.metrics.errors.WithLabelValues(exporterStr, fmt.Sprintf("%s missing", what)).Inc()
 			return 0, false
@@ -238,7 +243,20 @@ func (p *Provider) Poll(ctx context.Context, exporter, agent netip.Addr, port ui
 			return 0, false
 		}
 	}
-	sysNameVal, ok := processStr(0, "sysname")
+
+	results, err := get([]string{
+		"1.3.6.1.2.1.1.5.0",                                        // sysName
+		fmt.Sprintf("1.3.6.1.2.1.2.2.1.2.%d", ifIndex),             // ifDescr
+		fmt.Sprintf("1.3.6.1.2.1.31.1.1.1.1.%d", ifIndex),          // ifName
+		fmt.Sprintf("1.3.6.1.2.1.31.1.1.1.18.%d", ifIndex),         // ifAlias
+		fmt.Sprintf("1.3.6.1.2.1.31.1.1.1.15.%d", ifIndex),         // ifSpeed
+		fmt.Sprintf("1.3.6.1.4.1.6527.3.1.2.3.37.1.1.%d", ifIndex), // vRtrIfGlobalIndexvRtrID (Nokia SR OS)
+		fmt.Sprintf("1.3.6.1.4.1.6527.3.1.2.3.37.1.2.%d", ifIndex), // vRtrIfGlobalIndexvRtrIfIndex (Nokia SR OS)
+	})
+	if err != nil {
+		return provider.Answer{}, err
+	}
+	sysNameVal, ok := processStr(results[0], "sysname")
 	if !ok {
 		return provider.Answer{}, errors.New("unable to get sysName")
 	}
@@ -247,15 +265,52 @@ func (p *Provider) Poll(ctx context.Context, exporter, agent netip.Addr, port ui
 		return provider.Answer{}, errors.New("sysName empty")
 	}
 
+	// Nokia SR OS exports the system-wide index of router interfaces
+	// (vRtrIfGlobalIndex), not an IF-MIB index. When the index maps to a
+	// virtual router (Base or VPRN) and an interface inside it, get the name,
+	// the description, and the speed from TIMETRA-VRTR-MIB.
+	vRtrID, okID := toUint(results[5])
+	vRtrIfIndex, okIfIndex := toUint(results[6])
+	if okID && okIfIndex {
+		values, err := get([]string{
+			fmt.Sprintf("1.3.6.1.4.1.6527.3.1.2.3.4.1.4.%d.%d", vRtrID, vRtrIfIndex),    // vRtrIfName
+			fmt.Sprintf("1.3.6.1.4.1.6527.3.1.2.3.4.1.34.%d.%d", vRtrID, vRtrIfIndex),   // vRtrIfDescription
+			fmt.Sprintf("1.3.6.1.4.1.6527.3.1.2.3.54.1.103.%d.%d", vRtrID, vRtrIfIndex), // vRtrIfSpeed
+		})
+		if err != nil {
+			return provider.Answer{}, err
+		}
+		p.metrics.times.WithLabelValues(exporterStr).Observe(time.Since(start).Seconds())
+		name, okName := processStr(values[0], "vrtrifname")
+		description, _ := processStr(values[1], "vrtrifdescription")
+		speed, okSpeed := processUint(values[2], "vrtrifspeed")
+		if okName && okSpeed {
+			p.metrics.successes.WithLabelValues(exporterStr).Inc()
+			return provider.Answer{
+				Found: true,
+				Exporter: provider.Exporter{
+					Name: sysNameVal,
+				},
+				Interface: provider.Interface{
+					Name:        name,
+					Description: description,
+					Speed:       speed / 1_000_000, // bps to Mbps
+				},
+			}, nil
+		}
+		return provider.Answer{}, nil
+	}
+	p.metrics.times.WithLabelValues(exporterStr).Observe(time.Since(start).Seconds())
+
 	var (
 		name, description string
 		speed             uint
 	)
 	ok = true
-	ifDescrVal, okDescr := processStr(1, "ifdescr")
-	ifNameVal, okName := processStr(2, "ifname")
-	ifAliasVal, okAlias := processStr(3, "ifalias")
-	ifSpeedVal, okSpeed := processUint(4, "ifspeed")
+	ifDescrVal, okDescr := processStr(results[1], "ifdescr")
+	ifNameVal, okName := processStr(results[2], "ifname")
+	ifAliasVal, okAlias := processStr(results[3], "ifalias")
+	ifSpeedVal, okSpeed := processUint(results[4], "ifspeed")
 
 	// Many equipments are using ifDescr for the interface name and
 	// ifAlias for the description, which is counter-intuitive. We want
