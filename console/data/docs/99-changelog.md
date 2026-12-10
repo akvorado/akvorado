@@ -10,6 +10,10 @@ identified with a specific icon:
 - 🩹: bug fix
 - 🌱: miscellaneous change
 
+## Unreleased
+
+- 🩹 *console*: fix filtering of large communities
+
 ## 2026.12.0 - 2026-12-02
 
 - 💥 *demo-exporter*: replace the spec-based flow generation with a generative neural network
