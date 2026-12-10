@@ -205,17 +205,6 @@ ConditionASPathExpr "condition on AS path" ←
 ConditionCommunitiesExpr "condition on communities" ←
    column:(value:ColumnName
            &{ return c.columnIsOfType(value, "community") }
-            { return c.acceptColumn() }) _ "=" _ value:Community {
-     return sb.Function("has", c.column(column.(schema.Column)), c.value(value)), nil
-   }
- / column:(value:ColumnName
-           &{ return c.columnIsOfType(value, "community") }
-            { return c.acceptColumn() }) _ "!=" _ value:Community {
-     return sb.Not(sb.Function("has",
-       c.column(column.(schema.Column)), c.value(value))), nil
-   }
- / column:(value:ColumnName
-           &{ return c.columnIsOfType(value, "community") }
             { return c.acceptColumn() }) _ "=" _ value:LargeCommunity {
      return sb.Function("has",
        c.column(c.largeCommunitiesColumn(column.(schema.Column))), c.value(value)), nil
@@ -225,6 +214,17 @@ ConditionCommunitiesExpr "condition on communities" ←
             { return c.acceptColumn() }) _ "!=" _ value:LargeCommunity {
      return sb.Not(sb.Function("has",
        c.column(c.largeCommunitiesColumn(column.(schema.Column))), c.value(value))), nil
+   }
+ / column:(value:ColumnName
+           &{ return c.columnIsOfType(value, "community") }
+            { return c.acceptColumn() }) _ "=" _ value:Community {
+     return sb.Function("has", c.column(column.(schema.Column)), c.value(value)), nil
+   }
+ / column:(value:ColumnName
+           &{ return c.columnIsOfType(value, "community") }
+            { return c.acceptColumn() }) _ "!=" _ value:Community {
+     return sb.Not(sb.Function("has",
+       c.column(column.(schema.Column)), c.value(value))), nil
    }
 
 ConditionETypeExpr "condition on Ethernet type" ←
