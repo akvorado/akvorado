@@ -9,7 +9,9 @@
           <UserProvider>
             <div class="flex h-full max-h-screen flex-col print:block">
               <NavigationBar class="flex-none print:hidden" />
-              <main class="relative flex grow overflow-y-auto">
+              <main
+                class="relative flex grow overflow-y-auto [view-transition-name:main]"
+              >
                 <component :is="Component" />
               </main>
             </div>

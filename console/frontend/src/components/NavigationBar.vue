@@ -74,32 +74,16 @@
 import { computed, inject } from "vue";
 import { useRoute } from "vue-router";
 import { Disclosure, DisclosureButton, DisclosurePanel } from "@headlessui/vue";
-import {
-  HomeIcon,
-  BookOpenIcon,
-  MenuIcon,
-  XIcon,
-  PresentationChartLineIcon,
-} from "@heroicons/vue/solid";
+import { MenuIcon, XIcon } from "@heroicons/vue/solid";
 import DarkModeSwitcher from "@/components/DarkModeSwitcher.vue";
 import UserMenu from "@/components/UserMenu.vue";
 import { ServerConfigKey } from "@/components/ServerConfigProvider.vue";
+import { tabs, tabIndex } from "@/router";
 
 const serverConfiguration = inject(ServerConfigKey);
 const route = useRoute();
-const navigation = computed(() => [
-  { name: "Home", icon: HomeIcon, link: "/", current: route.path == "/" },
-  {
-    name: "Visualize",
-    icon: PresentationChartLineIcon,
-    link: "/visualize",
-    current: route.path.startsWith("/visualize"),
-  },
-  {
-    name: "Documentation",
-    icon: BookOpenIcon,
-    link: "/docs",
-    current: route.path.startsWith("/docs"),
-  },
-]);
+const navigation = computed(() => {
+  const current = tabIndex(route.path);
+  return tabs.map((tab, index) => ({ ...tab, current: index === current }));
+});
 </script>

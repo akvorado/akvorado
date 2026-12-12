@@ -17,6 +17,52 @@
   }
 }
 
+/* Slide between tabs, see router.ts */
+@keyframes slide-from-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes slide-from-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes slide-to-left {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes slide-to-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+::view-transition-group(main) {
+  overflow: clip;
+}
+::view-transition-old(main),
+::view-transition-new(main) {
+  animation-duration: 150ms;
+  animation-timing-function: ease-in-out;
+}
+html[data-slide="left"] {
+  &::view-transition-old(main) {
+    animation-name: slide-to-left;
+  }
+  &::view-transition-new(main) {
+    animation-name: slide-from-right;
+  }
+}
+html[data-slide="right"] {
+  &::view-transition-old(main) {
+    animation-name: slide-to-right;
+  }
+  &::view-transition-new(main) {
+    animation-name: slide-from-left;
+  }
+}
+
 @layer base {
   button:not(:disabled),
   [role="button"]:not(:disabled) {
