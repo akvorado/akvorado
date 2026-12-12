@@ -7,7 +7,7 @@ toolchain go1.27.5
 require (
 	github.com/AfterShip/clickhouse-sql-parser v0.5.7
 	github.com/ClickHouse/ch-go v0.76.0
-	github.com/ClickHouse/clickhouse-go/v2 v2.51.0
+	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
 	github.com/alecthomas/chroma/v3 v3.1.0
 	github.com/aperturerobotics/protobuf-go-lite v0.19.0
 	github.com/benbjohnson/clock v1.3.5
@@ -75,7 +75,7 @@ require (
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/AlekSi/pointer v1.2.0 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect
-	github.com/andybalholm/brotli v1.2.7 // indirect
+	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/bio-routing/tflow2 v0.0.0-20181230153523-2e308a4a3c3a // indirect
 	github.com/bitfield/gotestdox v0.2.2 // indirect
