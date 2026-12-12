@@ -43,7 +43,7 @@
 }
 ::view-transition-old(main),
 ::view-transition-new(main) {
-  animation-duration: 150ms;
+  animation-duration: 250ms;
   animation-timing-function: ease-in-out;
 }
 html[data-slide="left"] {

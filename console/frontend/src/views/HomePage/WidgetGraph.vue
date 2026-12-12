@@ -17,7 +17,7 @@
 
 <script lang="ts" setup>
 import { computed, inject } from "vue";
-import { useFetch } from "@vueuse/core";
+import { useFetch, usePreferredReducedMotion } from "@vueuse/core";
 import { ThemeKey } from "@/components/ThemeProvider.vue";
 import { use, graphic, type ComposeOption } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
@@ -32,6 +32,7 @@ import VChart from "vue-echarts";
 import { dataColor, formatXps } from "../../utils";
 import { selectedTimezone } from "@/utils/timezone";
 const { isDark } = inject(ThemeKey)!;
+const reducedMotion = usePreferredReducedMotion();
 
 const props = withDefaults(
   defineProps<{
@@ -56,6 +57,7 @@ const { data } = useFetch(url, { refetch: true })
 const option = computed((): ECOption => ({
   darkMode: isDark.value,
   backgroundColor: "transparent",
+  animation: reducedMotion.value !== "reduce",
   xAxis: { type: "time" },
   yAxis: {
     type: "value",

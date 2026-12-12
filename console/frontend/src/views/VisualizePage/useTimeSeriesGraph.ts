@@ -10,7 +10,7 @@ import {
   type Ref,
   type ComputedRef,
 } from "vue";
-import { useMediaQuery } from "@vueuse/core";
+import { useMediaQuery, usePreferredReducedMotion } from "@vueuse/core";
 import { use, graphic, type ComposeOption } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import {
@@ -95,10 +95,15 @@ export function useTimeSeriesGraph(
 
   // Timezone change should trigger a redraw
   const option = shallowRef<ECOption>({});
+  const reducedMotion = usePreferredReducedMotion();
   watch(
-    [graph, selectedTimezone] as const,
+    [graph, selectedTimezone, reducedMotion] as const,
     () => {
-      option.value = { ...commonGraph, ...graph.value };
+      option.value = {
+        ...commonGraph,
+        animation: reducedMotion.value !== "reduce",
+        ...graph.value,
+      };
     },
     { immediate: true },
   );

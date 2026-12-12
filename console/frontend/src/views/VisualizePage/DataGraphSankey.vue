@@ -21,6 +21,7 @@ import {
 } from "echarts/components";
 import type { TooltipCallbackDataParams } from "echarts/types/src/component/tooltip/TooltipView.d.ts";
 import VChart from "vue-echarts";
+import { usePreferredReducedMotion } from "@vueuse/core";
 use([CanvasRenderer, SankeyChart, TooltipComponent]);
 type ECOption = ComposeOption<SankeySeriesOption | TooltipComponentOption>;
 
@@ -72,6 +73,7 @@ const selectItem = (params: unknown) => {
 };
 
 const { isDark } = inject(ThemeKey)!;
+const reducedMotion = usePreferredReducedMotion();
 
 // Graph component
 const option = computed((): ECOption => {
@@ -208,6 +210,7 @@ const option = computed((): ECOption => {
   const nodes = positionLabels(data.nodes.map(makeNode), links);
   return {
     backgroundColor: "transparent",
+    animation: reducedMotion.value !== "reduce",
     tooltip,
     series: [
       {

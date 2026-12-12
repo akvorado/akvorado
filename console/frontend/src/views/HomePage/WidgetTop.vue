@@ -17,7 +17,7 @@
 
 <script lang="ts" setup>
 import { computed, inject } from "vue";
-import { useFetch } from "@vueuse/core";
+import { useFetch, usePreferredReducedMotion } from "@vueuse/core";
 import { ThemeKey } from "@/components/ThemeProvider.vue";
 import { use, type ComposeOption } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
@@ -31,6 +31,7 @@ import {
 import VChart from "vue-echarts";
 import { dataColor, dataColorGrey } from "../../utils";
 const { isDark } = inject(ThemeKey)!;
+const reducedMotion = usePreferredReducedMotion();
 
 const props = defineProps<{
   refresh: number;
@@ -55,6 +56,7 @@ const { data } = useFetch(url, { refetch: true })
 const options = computed((): ECOption => ({
   darkMode: isDark.value,
   backgroundColor: "transparent",
+  animation: reducedMotion.value !== "reduce",
   tooltip: {
     trigger: "item",
     confine: true,

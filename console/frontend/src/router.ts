@@ -8,6 +8,7 @@ import {
   BookOpenIcon,
   PresentationChartLineIcon,
 } from "@heroicons/vue/solid";
+import { usePreferredReducedMotion } from "@vueuse/core";
 import HomePage from "@/views/HomePage.vue";
 import VisualizePage from "@/views/VisualizePage.vue";
 import DocumentationPage from "@/views/DocumentationPage.vue";
@@ -95,6 +96,7 @@ export const tabIndex = (path: string) => {
 };
 
 // Slide the main content left or right when switching between tabs.
+const reducedMotion = usePreferredReducedMotion();
 let navigationDone: (() => void) | null = null;
 router.beforeResolve((to, from) => {
   const fromTab = tabIndex(from.path);
@@ -105,7 +107,7 @@ router.beforeResolve((to, from) => {
     fromTab === null ||
     toTab === null ||
     fromTab === toTab ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    reducedMotion.value === "reduce"
   )
     return;
   const root = document.documentElement;
