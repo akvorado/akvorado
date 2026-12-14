@@ -255,6 +255,13 @@
       ]
     },
     {
+      "matchDatasources": [
+        "docker"
+      ],
+      "description": "only Docker Hub provides release timestamps",
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
       "matchManagers": [
         "docker-compose"
       ],
