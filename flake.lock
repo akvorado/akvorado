@@ -3,11 +3,11 @@
     "asn2org": {
       "flake": false,
       "locked": {
-        "lastModified": 1794753508,
-        "narHash": "sha256-bIeTY6TAe76hbmhQUGv8W9F5y9Od2Nzstno3MsO2A+o=",
+        "lastModified": 1796184833,
+        "narHash": "sha256-GgSmzKL+2EfPXw/c2geS25Z0ofoVYhV5V+ezykjYaUk=",
         "owner": "vincentbernat",
         "repo": "asn2org",
-        "rev": "ff5a1cf8c5cce25141ef18d45703d787bc859950",
+        "rev": "a3192e7bb90f421b981bd6d43f9c8d11a19fe06f",
         "type": "github"
       },
       "original": {
