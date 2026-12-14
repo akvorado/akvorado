@@ -12,7 +12,7 @@ services:
   traefik:
     image: traefik:v3.8 # v\d+\.\d+
   maxmind-geoipupdate:
-    image: ghcr.io/maxmind/geoipupdate:v7
+    image: ghcr.io/maxmind/geoipupdate:v8
   ipinfo-geoipupdate:
     image: quay.io/akvorado/ipinfo-geoipupdate:latest
     # image: ghcr.io/akvorado/ipinfo-geoipupdate:latest
