@@ -357,6 +357,14 @@ explains this setup. You can temporarily enable them with `--profile` flag to
 overridden. Some other parts require you to uncomment additional Docker Compose
 configuration files directly in `.env`.
 
+Grafana, available on `/grafana` if you enable the Grafana profile, comes with
+dashboards for Akvorado, Kafka, ClickHouse, the host, and the containers. The
+*Akvorado metrics* dashboard has a panel for each [metric](53-metrics.md). The
+*Akvorado troubleshooting* dashboard follows the [troubleshooting
+guide](12-troubleshooting.md). To collect the metrics displayed on these
+dashboards, you need to enable the Prometheus profile. The panels showing logs
+need the Loki profile.
+
 This `docker/docker-compose-local.yml` file can override parts of the
 configuration. The [merge
 rules](https://docs.docker.com/reference/compose-file/merge/) are a bit complex.

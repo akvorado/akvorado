@@ -1,0 +1,31 @@
+{
+  "__inputs": [{"name": "DS_PROMETHEUS"}],
+  "id": 45,
+  "uid": "abc",
+  "title": "ClickHouse and Keeper",
+  "tags": ["clickhouse"],
+  "links": [
+    {"title": "Docs", "url": "https://example.com/docs"},
+    {"title": "Upstream", "url": "https://example.com/upstream"},
+    {"title": "Metrics", "url": "http://{{host}}/metrics"}
+  ],
+  "templating": {"list": [
+    {"name": "Cluster", "type": "query", "label": "cluster"},
+    {"name": "interval", "type": "interval", "label": "interval"},
+    {"name": "Other", "type": "datasource", "query": "tempo", "label": "Other DataSource"}
+  ]},
+  "panels": [
+    {"id": 1, "type": "row", "gridPos": {"x": 0, "y": 0, "w": 24, "h": 1}, "panels": [
+      {"id": 7, "type": "timeseries", "gridPos": {"x": 0, "y": 1, "w": 12, "h": 8}}
+    ]},
+    {"id": 30, "type": "table", "title": "Unsupported", "gridPos": {"x": 0, "y": 20, "w": 24, "h": 8}},
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Queries",
+      "gridPos": {"x": 0, "y": 1, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "ClickHouseMetrics_Query{cluster=\"$Cluster\"} > 1.50"}]
+    }
+  ]
+}

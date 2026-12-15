@@ -42,6 +42,9 @@ GENERATED_GO = \
 	demoexporter/flows/matchdirection_enumer.go
 GENERATED_TEST_GO = \
 	common/clickhousedb/mocks/mock_driver.go
+GENERATED_GRAFANA = \
+	docker/grafana/dashboards/akvorado/akvorado.json \
+	docker/grafana/dashboards/akvorado/troubleshooting.json
 GENERATED = \
 	$(GENERATED_GO) \
 	$(GENERATED_JS) \
@@ -78,7 +81,7 @@ bin/$(basename $(MODULE)) bin/$(basename $(MODULE))-inlet: fmt lint all-indep ; 
 		-ldflags '$(BUILD_LDFLAGS)' \
 		$(BUILD_ARGS) \
 		-o $@ ./cmd/akvorado
-all-indep: $(GENERATED)
+all-indep: $(GENERATED) $(GENERATED_GRAFANA)
 
 # Tools
 
@@ -191,6 +194,16 @@ console/data/docs/53-metrics.md: $(shell $(LSFILES) cmd/helper)
 console/data/docs/53-metrics.md: cmd/helper/data/metrics.tmpl.md
 	$(call log,generate metric documentation…)
 	$Q go run ./cmd/helper metrics --format=markdown > $@
+
+$(GENERATED_GRAFANA) &: console/data/docs/53-metrics.md
+	$(call log,generate Grafana dashboards…)
+	$Q go run ./cmd/helper grafana docker/grafana/dashboards
+
+# The community dashboards are only fetched on demand from grafana.com.
+.PHONY: grafana-community-dashboards
+grafana-community-dashboards: ; @ ## Fetch community Grafana dashboards
+	$(call log,fetch community Grafana dashboards…)
+	$Q go run ./cmd/helper grafana --community docker/grafana/dashboards
 
 # The screenshots are only regenerated on demand. This requires Firefox and
 # takes them on a running console.
