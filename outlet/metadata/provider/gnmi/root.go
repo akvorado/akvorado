@@ -15,10 +15,11 @@ import (
 
 // Provider represents the gNMI provider.
 type Provider struct {
-	r       *reporter.Reporter
-	config  *Configuration
-	metrics metrics
-	ctx     context.Context
+	r        *reporter.Reporter
+	config   *Configuration
+	catchAll bool
+	metrics  metrics
+	ctx      context.Context
 
 	state     map[netip.Addr]*exporterState
 	stateLock sync.Mutex
@@ -31,7 +32,7 @@ var (
 )
 
 // New creates a new gNMI provider from configuration
-func (configuration Configuration) New(ctx context.Context, r *reporter.Reporter) (provider.Provider, error) {
+func (configuration Configuration) New(ctx context.Context, r *reporter.Reporter, options provider.Options) (provider.Provider, error) {
 	// Validate TLS in authentication parameters
 	for _, param := range configuration.AuthenticationParameters.All() {
 		_, err := param.TLS.MakeTLSConfig()
@@ -41,11 +42,12 @@ func (configuration Configuration) New(ctx context.Context, r *reporter.Reporter
 	}
 
 	p := Provider{
-		r:       r,
-		config:  &configuration,
-		ctx:     ctx,
-		state:   map[netip.Addr]*exporterState{},
-		refresh: make(chan bool),
+		r:        r,
+		config:   &configuration,
+		catchAll: options.CatchAll,
+		ctx:      ctx,
+		state:    map[netip.Addr]*exporterState{},
+		refresh:  make(chan bool),
 	}
 
 	p.initMetrics()
@@ -54,6 +56,9 @@ func (configuration Configuration) New(ctx context.Context, r *reporter.Reporter
 
 // Query queries exporter to get information through gNMI.
 func (p *Provider) Query(ctx context.Context, q provider.Query) (provider.Answer, error) {
+	if !p.handles(q.ExporterIP) {
+		return provider.Answer{}, provider.ErrSkipProvider
+	}
 	p.stateLock.Lock()
 	state, ok := p.state[q.ExporterIP]
 	if !ok {
@@ -100,4 +105,16 @@ func (p *Provider) Query(ctx context.Context, q provider.Query) (provider.Answer
 		},
 		Interface: iface,
 	}, nil
+}
+
+// handles tells if the provider answers queries for the given exporter.
+func (p *Provider) handles(exporter netip.Addr) bool {
+	if p.catchAll {
+		return true
+	}
+	if _, ok := p.config.AuthenticationParameters.Lookup(exporter); ok {
+		return true
+	}
+	_, ok := p.config.Targets.Lookup(exporter)
+	return ok
 }

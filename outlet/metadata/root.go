@@ -82,8 +82,9 @@ func New(r *reporter.Reporter, configuration Configuration, dependencies Depende
 	c.d.Daemon.Track(&c.t, "outlet/metadata")
 
 	// Initialize providers
-	for _, p := range c.config.Providers {
-		selectedProvider, err := p.Config.New(c.t.Context(nil), r)
+	for i, p := range c.config.Providers {
+		options := provider.Options{CatchAll: i == len(c.config.Providers)-1}
+		selectedProvider, err := p.Config.New(c.t.Context(nil), r, options)
 		if err != nil {
 			return nil, err
 		}

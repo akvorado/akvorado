@@ -65,9 +65,16 @@ type Provider interface {
 	Query(ctx context.Context, query Query) (Answer, error)
 }
 
+// Options are the options given to a provider when it is created.
+type Options struct {
+	// CatchAll is true when the provider is the last one. It may then answer
+	// for exporters it has no explicit configuration for.
+	CatchAll bool
+}
+
 // Configuration defines an interface to configure a provider.
 type Configuration interface {
 	// New instantiates a new provider from its configuration. The provided
 	// context is to stop any long-running goroutine.
-	New(context.Context, *reporter.Reporter) (Provider, error)
+	New(context.Context, *reporter.Reporter, Options) (Provider, error)
 }

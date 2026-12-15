@@ -25,14 +25,10 @@ func TestConfigurationUnmarshallerHook(t *testing.T) {
 			Expected:       Configuration{},
 			SkipValidation: true,
 		}, {
-			Description:   "empty",
-			Initial:       func() any { return Configuration{} },
-			Configuration: func() any { return helpers.M{} },
-			Expected: Configuration{
-				Credentials: helpers.MustNewSubnetMap(map[string]Credentials{
-					"::/0": {Communities: []string{"public"}},
-				}),
-			},
+			Description:    "empty",
+			Initial:        func() any { return Configuration{} },
+			Configuration:  func() any { return helpers.M{} },
+			Expected:       Configuration{},
 			SkipValidation: true,
 		}, {
 			Description: "single port",
@@ -47,9 +43,6 @@ func TestConfigurationUnmarshallerHook(t *testing.T) {
 				PollerTimeout: 200 * time.Millisecond,
 				Ports: helpers.MustNewSubnetMap(map[string]uint16{
 					"::/0": 1161,
-				}),
-				Credentials: helpers.MustNewSubnetMap(map[string]Credentials{
-					"::/0": {Communities: []string{"public"}},
 				}),
 			},
 		}, {
@@ -70,9 +63,6 @@ func TestConfigurationUnmarshallerHook(t *testing.T) {
 					"2001:db8:1::/48": 1161,
 					"2001:db8:2::/48": 1162,
 				}),
-				Credentials: helpers.MustNewSubnetMap(map[string]Credentials{
-					"::/0": {Communities: []string{"public"}},
-				}),
 			},
 		}, {
 			Description: "no communities, no default community",
@@ -86,9 +76,6 @@ func TestConfigurationUnmarshallerHook(t *testing.T) {
 			Expected: Configuration{
 				PollerRetries: 10,
 				PollerTimeout: 200 * time.Millisecond,
-				Credentials: helpers.MustNewSubnetMap(map[string]Credentials{
-					"::/0": {Communities: []string{"public"}},
-				}),
 			},
 		}, {
 			Description: "communities, no default community",
@@ -105,7 +92,6 @@ func TestConfigurationUnmarshallerHook(t *testing.T) {
 			Expected: Configuration{
 				PollerTimeout: 200 * time.Millisecond,
 				Credentials: helpers.MustNewSubnetMap(map[string]Credentials{
-					"::/0":                     {Communities: []string{"public"}},
 					"::ffff:203.0.113.0/121":   {Communities: []string{"public"}},
 					"::ffff:203.0.113.128/121": {Communities: []string{"private"}},
 				}),
@@ -162,7 +148,6 @@ func TestConfigurationUnmarshallerHook(t *testing.T) {
 			Expected: Configuration{
 				PollerTimeout: 200 * time.Millisecond,
 				Credentials: helpers.MustNewSubnetMap(map[string]Credentials{
-					"::/0":                     {Communities: []string{"public"}},
 					"::ffff:203.0.113.0/121":   {Communities: []string{"public"}},
 					"::ffff:203.0.113.128/121": {Communities: []string{"private"}},
 				}),

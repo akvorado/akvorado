@@ -96,7 +96,7 @@ func TestStaticProvider(t *testing.T) {
 
 	var got []provider.Answer
 	r := reporter.NewMock(t)
-	p, _ := config.New(t.Context(), r)
+	p, _ := config.New(t.Context(), r, provider.Options{CatchAll: true})
 
 	answer, _ := p.Query(t.Context(), provider.Query{
 		ExporterIP: netip.MustParseAddr("2001:db8:1::10"),

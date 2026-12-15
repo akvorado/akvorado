@@ -175,7 +175,7 @@ func TestRemoteExporterSources(t *testing.T) {
 			},
 		},
 	}
-	p, _ := config.New(t.Context(), r)
+	p, _ := config.New(t.Context(), r, provider.Options{CatchAll: true})
 
 	// Query when json is not ready yet, we should get a timeout
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
@@ -269,7 +269,7 @@ func TestRemoteExporterSourcesSkipMissingInterfaces(t *testing.T) {
 			},
 		},
 	}
-	p, _ := config.New(t.Context(), r)
+	p, _ := config.New(t.Context(), r, provider.Options{CatchAll: true})
 
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()

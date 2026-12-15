@@ -440,8 +440,27 @@ is useful to quickly handle incoming flows.
 The `providers` key contains the provider configurations. For each, the
 provider type is defined by the `type` key. When using several providers, they
 are queried in order and the process stops on the first one that accepts the query.
-Currently, only the `static` provider can skip a query. Therefore, you
-should put it first.
+A provider skips the exporters it is not configured for, unless it is the last
+one. An `::/0` entry matches all exporters. The `static` provider can also skip
+some interfaces of an exporter with `skip-missing-interfaces`, to override only
+some of them. When a provider fails to answer, the next provider is not used:
+the result would then depend on transient errors.
+
+For example, to use gNMI for some exporters and SNMP for the others:
+
+```yaml
+metadata:
+  providers:
+    - type: gnmi
+      authentication-parameters:
+        2001:db8:1::/48:
+          username: admin
+          password: NokiaSrl1!
+    - type: snmp
+      credentials:
+        ::/0:
+          communities: private
+```
 
 #### SNMP provider
 
@@ -464,6 +483,10 @@ The `snmp` provider accepts these configuration keys:
   not the agent IP.
 - `poller-retries` is the number of retries for unsuccessful SNMP requests.
 - `poller-timeout` defines how long the poller should wait for an answer.
+
+When it is not the last provider, the `snmp` provider only polls exporters
+matching `credentials` or `agents`. When no credentials match, the `public`
+community is used.
 
 *Akvorado* uses SNMPv2 if `communities` is present and SNMPv3 if `user-name` is
 present. You need one of them.
@@ -522,6 +545,9 @@ The `gnmi` provider polls an exporter using gNMI. It accepts these keys:
 - `timeout` defines how long to wait for an answer from a target.
 - `minimal-refresh-interval` is the minimum time a collector will wait before
   polling a target again.
+
+When it is not the last provider, the `gnmi` provider only polls exporters
+matching `targets` or `authentication-parameters`.
 
 For example:
 

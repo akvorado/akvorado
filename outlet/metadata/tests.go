@@ -73,7 +73,7 @@ func (mp mockProvider) Query(_ context.Context, query provider.Query) (provider.
 type mockProviderConfiguration struct{}
 
 // New returns a new mock provider.
-func (mpc mockProviderConfiguration) New(context.Context, *reporter.Reporter) (provider.Provider, error) {
+func (mpc mockProviderConfiguration) New(context.Context, *reporter.Reporter, provider.Options) (provider.Provider, error) {
 	return mockProvider{}, nil
 }
 
@@ -101,7 +101,7 @@ func (sp skipProvider) Query(_ context.Context, _ provider.Query) (provider.Answ
 
 type skipProviderConfiguration struct{}
 
-func (spc skipProviderConfiguration) New(context.Context, *reporter.Reporter) (provider.Provider, error) {
+func (spc skipProviderConfiguration) New(context.Context, *reporter.Reporter, provider.Options) (provider.Provider, error) {
 	return skipProvider{}, nil
 }
 
@@ -117,6 +117,6 @@ func (mp emptyProvider) Query(_ context.Context, _ provider.Query) (provider.Ans
 type emptyProviderConfiguration struct{}
 
 // New returns a new empty provider.
-func (mpc emptyProviderConfiguration) New(context.Context, *reporter.Reporter) (provider.Provider, error) {
+func (mpc emptyProviderConfiguration) New(context.Context, *reporter.Reporter, provider.Options) (provider.Provider, error) {
 	return emptyProvider{}, nil
 }

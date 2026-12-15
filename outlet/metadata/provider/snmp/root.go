@@ -32,6 +32,7 @@ type cachedV3State struct {
 type Provider struct {
 	r         *reporter.Reporter
 	config    *Configuration
+	catchAll  bool
 	errLogger reporter.Logger
 
 	v3CacheMu sync.RWMutex
@@ -53,7 +54,7 @@ var (
 )
 
 // New creates a new SNMP provider from configuration
-func (configuration Configuration) New(_ context.Context, r *reporter.Reporter) (provider.Provider, error) {
+func (configuration Configuration) New(_ context.Context, r *reporter.Reporter, options provider.Options) (provider.Provider, error) {
 	for exporterIP, agentIP := range configuration.Agents {
 		if exporterIP.Is4() || agentIP.Is4() {
 			delete(configuration.Agents, exporterIP)
@@ -66,6 +67,7 @@ func (configuration Configuration) New(_ context.Context, r *reporter.Reporter) 
 	p := Provider{
 		r:         r,
 		config:    &configuration,
+		catchAll:  options.CatchAll,
 		errLogger: r.Sample(reporter.BurstSampler(10*time.Second, 3)),
 		v3Cache:   map[netip.Addr]cachedV3State{},
 	}
@@ -108,10 +110,25 @@ func (configuration Configuration) New(_ context.Context, r *reporter.Reporter) 
 
 // Query queries exporter to get information through SNMP.
 func (p *Provider) Query(ctx context.Context, query provider.Query) (provider.Answer, error) {
+	if !p.handles(query.ExporterIP) {
+		return provider.Answer{}, provider.ErrSkipProvider
+	}
 	agentIP, ok := p.config.Agents[query.ExporterIP]
 	if !ok {
 		agentIP = query.ExporterIP
 	}
 	agentPort := p.config.Ports.LookupOrDefault(query.ExporterIP, 161)
 	return p.Poll(ctx, query.ExporterIP, agentIP, agentPort, query.IfIndex)
+}
+
+// handles tells if the provider answers queries for the given exporter.
+func (p *Provider) handles(exporter netip.Addr) bool {
+	if p.catchAll {
+		return true
+	}
+	if _, ok := p.config.Agents[exporter]; ok {
+		return true
+	}
+	_, ok := p.config.Credentials.Lookup(exporter)
+	return ok
 }

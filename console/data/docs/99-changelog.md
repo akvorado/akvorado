@@ -34,6 +34,9 @@ cluster member once all the outlets run the new version:
 ```
 
 - 💥 *outlet*: move custom dictionaries from ClickHouse to the outlet
+- ✨ *outlet*: SNMP and gNMI metadata providers skip exporters they are not
+  configured for when they are not the last provider, unless configured with
+  `::/0`. Static provider behavior is unchanged.
 - 🩹 *console*: fix filtering of large communities
 
 ## 2026.12.0 - 2026-12-02
