@@ -37,15 +37,10 @@ var metricsCmd = &cobra.Command{
 	Use:   "metrics",
 	Short: "Extract Prometheus metric definitions from source code",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		cfg := &packages.Config{
-			Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedModule,
-		}
-		pkgs, err := packages.Load(cfg, "./...")
+		m, err := loadMetrics()
 		if err != nil {
-			return fmt.Errorf("unable to load packages: %w", err)
+			return err
 		}
-
-		m := metrics.Extract(pkgs)
 
 		out := struct {
 			Metrics []metrics.Info `yaml:"metrics" json:"metrics"`
@@ -79,6 +74,19 @@ var metricsCmd = &cobra.Command{
 			return fmt.Errorf("unknown format %q (expected yaml, json or markdown)", metricsFormat)
 		}
 	},
+}
+
+// loadMetrics extracts the metric definitions from the source code in the
+// current directory.
+func loadMetrics() ([]metrics.Info, error) {
+	cfg := &packages.Config{
+		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedModule,
+	}
+	pkgs, err := packages.Load(cfg, "./...")
+	if err != nil {
+		return nil, fmt.Errorf("unable to load packages: %w", err)
+	}
+	return metrics.Extract(pkgs), nil
 }
 
 func init() {

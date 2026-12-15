@@ -96,6 +96,11 @@ $ curl -s http://127.0.0.1:8080/api/v0/inlet/metrics | grep 'akvorado_.*_error'
 ```
 
 > [!TIP]
+> When the Prometheus and Grafana profiles are
+> [enabled](13-operating.md#docker-compose), the *Akvorado troubleshooting*
+> dashboard in Grafana shows the metrics used in this guide.
+
+> [!TIP]
 > To see what these metrics look like on a working system, replace
 > `http://127.0.0.1:8080` with `https://demo.akvorado.net`. Only the `metrics`
 > endpoints are public there. The other ones, like `/api/v0/outlet/flows`, stay
