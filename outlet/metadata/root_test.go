@@ -17,6 +17,7 @@ import (
 	"akvorado/common/reporter"
 	"akvorado/common/schema"
 	"akvorado/outlet/metadata/provider"
+	"akvorado/outlet/metadata/provider/snmp"
 	"akvorado/outlet/metadata/provider/static"
 )
 
@@ -230,7 +231,7 @@ func (ep errorProvider) Query(_ context.Context, _ provider.Query) (provider.Ans
 
 type errorProviderConfiguration struct{}
 
-func (epc errorProviderConfiguration) New(context.Context, *reporter.Reporter) (provider.Provider, error) {
+func (epc errorProviderConfiguration) New(context.Context, *reporter.Reporter, provider.Options) (provider.Provider, error) {
 	return errorProvider{}, nil
 }
 
@@ -347,6 +348,51 @@ func TestMultipleProviders(t *testing.T) {
 				Description: "12th interface",
 				Speed:       1000,
 			},
+		},
+	}
+	if diff := helpers.Diff(got, expected); diff != "" {
+		t.Fatalf("Lookup() (-got, +want):\n%s", diff)
+	}
+}
+
+func TestProviderBeforeStatic(t *testing.T) {
+	r := reporter.NewMock(t)
+	snmpConfiguration := snmp.DefaultConfiguration().(snmp.Configuration)
+	snmpConfiguration.Credentials = helpers.MustNewSubnetMap(map[string]snmp.Credentials{
+		"2001:db8:1::/48": {Communities: []string{"private"}},
+	})
+	staticConfiguration := static.Configuration{
+		Exporters: helpers.MustNewSubnetMap(map[string]static.ExporterConfiguration{
+			"2001:db8:2::/48": {
+				Exporter: provider.Exporter{
+					Name: "static2",
+				},
+				IfIndexes: map[uint]provider.Interface{
+					12: {
+						Name:        "Gi12",
+						Description: "12th interface",
+						Speed:       1000,
+					},
+				},
+			},
+		}),
+	}
+	configuration := DefaultConfiguration()
+	configuration.Providers = []ProviderConfiguration{
+		{Config: snmpConfiguration},
+		{Config: staticConfiguration},
+	}
+	c := NewMock(t, r, configuration, Dependencies{Daemon: daemon.NewMock(t)})
+	got := c.Lookup(time.Now(), netip.MustParseAddr("2001:db8:2::2"), 12)
+	expected := provider.Answer{
+		Found: true,
+		Exporter: provider.Exporter{
+			Name: "static2",
+		},
+		Interface: provider.Interface{
+			Name:        "Gi12",
+			Description: "12th interface",
+			Speed:       1000,
 		},
 	}
 	if diff := helpers.Diff(got, expected); diff != "" {

@@ -50,11 +50,7 @@ func DefaultConfiguration() provider.Configuration {
 		PollerRetries: 1,
 		PollerTimeout: time.Second,
 
-		Credentials: helpers.MustNewSubnetMap(map[string]Credentials{
-			"::/0": {
-				Communities: []string{"public"},
-			},
-		}),
+		Credentials: helpers.MustNewSubnetMap(map[string]Credentials{}),
 		Ports: helpers.MustNewSubnetMap(map[string]uint16{
 			"::/0": 161,
 		}),
@@ -91,11 +87,11 @@ func ConfigurationUnmarshallerHook() mapstructure.DecodeHookFunc {
 		var credentials reflect.Value
 		if credentialsKey != nil {
 			credentials = helpers.ElemOrIdentity(from.MapIndex(*credentialsKey))
-		} else {
-			credentials = reflect.ValueOf(helpers.M{
-				"::/0": helpers.M{"communities": "public"},
-			})
+		} else if defaultCommunityKey != nil || communitiesKey != nil || securityParametersKey != nil {
+			credentials = reflect.ValueOf(helpers.M{})
 			from.SetMapIndex(reflect.ValueOf("credentials"), credentials)
+		} else {
+			return from.Interface(), nil
 		}
 		if !helpers.LooksLikeSubnetMap(credentials) {
 			credentials = reflect.ValueOf(helpers.M{

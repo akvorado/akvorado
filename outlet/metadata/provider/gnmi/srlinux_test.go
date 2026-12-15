@@ -717,7 +717,7 @@ commit now
 				iface, answer.Interface.Name, answer.Interface.Description, answer.Interface.Speed)
 		}
 		r := reporter.NewMock(t)
-		p, err := configP.New(t.Context(), r)
+		p, err := configP.New(t.Context(), r, provider.Options{CatchAll: true})
 		if err != nil {
 			t.Fatalf("New() error:\n%+v", err)
 		}
