@@ -19,6 +19,31 @@
           "position": [
             0,
             0,
+            24,
+            7
+          ],
+          "queries": [
+            "${datasource}: count(sum by (exporter) (rate(akvorado_inlet_flow_input_udp_packets_total[$__rate_interval])) > 0) or vector(0)",
+            "${datasource}: sum(rate(akvorado_inlet_flow_input_udp_packets_total[$__rate_interval])) or vector(0)",
+            "${datasource}: min(up{job=\"akvorado-inlet\"})",
+            "${datasource}: sum(rate(akvorado_inlet_flow_input_udp_in_dropped_packets_total[$__rate_interval])) or vector(0)",
+            "${datasource}: sum(rate(akvorado_inlet_kafka_sent_messages_total[$__rate_interval])) or vector(0)",
+            "${datasource}: min(up{job=\"kafka\"})",
+            "${datasource}: max(akvorado_outlet_kafkainput_consumergroup_lag_messages) or vector(0)",
+            "${datasource}: sum(rate(akvorado_outlet_kafkainput_received_messages_total[$__rate_interval])) or vector(0)",
+            "${datasource}: min(up{job=\"akvorado-outlet\"})",
+            "${datasource}: sum(rate(akvorado_outlet_core_flows_errors_total[$__rate_interval])) or vector(0)",
+            "${datasource}: sum(rate(akvorado_outlet_clickhouse_flow_per_batch_sum[$__rate_interval])) or vector(0)",
+            "${datasource}: min(up{job=~\"clickhouse.*\"})",
+            "${datasource}: histogram_quantile(0.99, sum by (le) (rate(akvorado_outlet_clickhouse_insert_time_seconds_bucket[$__rate_interval])))"
+          ],
+          "title": "Flow path",
+          "type": "canvas"
+        },
+        {
+          "position": [
+            0,
+            7,
             8,
             7
           ],
@@ -31,7 +56,7 @@
         {
           "position": [
             8,
-            0,
+            7,
             8,
             7
           ],
@@ -47,7 +72,7 @@
         {
           "position": [
             16,
-            0,
+            7,
             8,
             7
           ],
@@ -62,7 +87,7 @@
         {
           "position": [
             0,
-            7,
+            14,
             8,
             7
           ],
@@ -76,7 +101,7 @@
         {
           "position": [
             8,
-            7,
+            14,
             8,
             7
           ],
@@ -90,7 +115,7 @@
         {
           "position": [
             16,
-            7,
+            14,
             8,
             7
           ],
@@ -105,7 +130,7 @@
         {
           "position": [
             0,
-            14,
+            21,
             8,
             7
           ],
@@ -120,7 +145,7 @@
         {
           "position": [
             8,
-            14,
+            21,
             8,
             7
           ],
@@ -134,7 +159,7 @@
         {
           "position": [
             16,
-            14,
+            21,
             8,
             7
           ],
