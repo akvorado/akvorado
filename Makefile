@@ -195,7 +195,7 @@ console/data/docs/53-metrics.md: cmd/helper/data/metrics.tmpl.md
 	$(call log,generate metric documentation…)
 	$Q go run ./cmd/helper metrics --format=markdown > $@
 
-$(GENERATED_GRAFANA) &: console/data/docs/53-metrics.md
+$(GENERATED_GRAFANA) &: console/data/docs/53-metrics.md console/data/docs/12-troubleshooting.md
 	$(call log,generate Grafana dashboards…)
 	$Q go run ./cmd/helper grafana docker/grafana/dashboards
 
