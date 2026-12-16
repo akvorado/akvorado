@@ -70,9 +70,9 @@ func (sm *SubnetMap[V]) Update(prefix netip.Prefix, cb func(V, bool) V) {
 	if sm.table == nil {
 		sm.table = &bart.Table[V]{}
 	}
-	sm.table.Modify(prefix, func(oldValue V, found bool) (V, bool) {
+	sm.table.Modify(prefix, func(oldValue V, found bool) (V, bart.Op) {
 		newValue := cb(oldValue, found)
-		return newValue, false
+		return newValue, bart.OpStore
 	})
 }
 

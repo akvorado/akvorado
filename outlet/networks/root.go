@@ -55,7 +55,7 @@ type Component struct {
 // networkTree is the tree for network attributes (which are interned). No
 // concurrent access allowed.
 type networkTree struct {
-	prefixes *bart.Fast[intern.Reference[NetworkAttributes]]
+	prefixes *bart.Table[intern.Reference[NetworkAttributes]]
 	pool     *intern.Pool[NetworkAttributes]
 }
 
@@ -86,7 +86,7 @@ func New(r *reporter.Reporter, configuration Configuration, dependencies Depende
 		networkSources: make(map[string][]externalNetworkAttributes),
 	}
 	c.networks.Store(&networkTree{
-		prefixes: &bart.Fast[intern.Reference[NetworkAttributes]]{},
+		prefixes: &bart.Table[intern.Reference[NetworkAttributes]]{},
 		pool:     intern.NewPool[NetworkAttributes](),
 	})
 	var err error
@@ -227,13 +227,11 @@ func (c *Component) rebuild() {
 	c.r.Debug().Msg("rebuild networks")
 	start := time.Now()
 
-	// The merged tree is only walked, never looked up, so it does not need the
-	// lookup-optimized flavor of the tree.
 	merged := &bart.Table[NetworkAttributes]{}
 	update := func(prefix netip.Prefix, attributes NetworkAttributes) {
 		merged.Modify(helpers.PrefixTo6(prefix),
-			func(existing NetworkAttributes, _ bool) (NetworkAttributes, bool) {
-				return mergeNetworkAttrs(existing, attributes), false
+			func(existing NetworkAttributes, _ bool) (NetworkAttributes, bart.Op) {
+				return mergeNetworkAttrs(existing, attributes), bart.OpStore
 			})
 	}
 
@@ -285,7 +283,7 @@ func (c *Component) rebuild() {
 	// the same parent, so intern them and store a reference instead. This also
 	// keeps the tree free of pointers, so the garbage collector does not walk
 	// it on each cycle.
-	flattened := &bart.Fast[intern.Reference[NetworkAttributes]]{}
+	flattened := &bart.Table[intern.Reference[NetworkAttributes]]{}
 	pool := intern.NewPool[NetworkAttributes]()
 	ancestors := make([]ancestor, 0, 128)
 	for prefix, attributes := range merged.AllSorted() {
