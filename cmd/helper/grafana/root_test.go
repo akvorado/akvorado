@@ -12,29 +12,53 @@ import (
 
 	"akvorado/cmd/helper/metrics"
 	"akvorado/common/helpers"
+
+	"github.com/itchyny/gojq"
 )
 
-// checkFixture compares JSON content with the content of a file.
-func checkFixture(t *testing.T, got []byte, path string) {
+// checkFixture applies the jq query from a file to JSON content and compares
+// the result with the content of another file. Without a query file, the
+// content is compared as is.
+func checkFixture(t *testing.T, content []byte, queryPath, path string) {
 	t.Helper()
-	want, err := os.ReadFile(path)
+	query := "."
+	if queryPath != "" {
+		raw, err := os.ReadFile(queryPath)
+		if err != nil {
+			t.Fatalf("ReadFile() error:\n%+v", err)
+		}
+		query = string(raw)
+	}
+	q, err := gojq.Parse(query)
+	if err != nil {
+		t.Fatalf("gojq.Parse() error:\n%+v", err)
+	}
+	var input, want any
+	if err := json.Unmarshal(content, &input); err != nil {
+		t.Fatalf("Unmarshal() error:\n%+v", err)
+	}
+	got, _ := q.Run(input).Next()
+	if err, ok := got.(error); ok {
+		t.Fatalf("gojq.Run() error:\n%+v", err)
+	}
+	fixture, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("ReadFile() error:\n%+v", err)
 	}
-	var gotJSON, wantJSON any
-	if err := json.Unmarshal(got, &gotJSON); err != nil {
-		t.Fatalf("Unmarshal() error:\n%+v", err)
-	}
-	if err := json.Unmarshal(want, &wantJSON); err != nil {
+	if err := json.Unmarshal(fixture, &want); err != nil {
 		t.Fatalf("Unmarshal(%q) error:\n%+v", path, err)
 	}
-	if diff := helpers.Diff(gotJSON, wantJSON); diff != "" {
+	if diff := helpers.Diff(got, want); diff != "" {
 		f, err := os.CreateTemp("", fmt.Sprintf("grafana-*-%s", filepath.Base(path)))
 		if err != nil {
 			t.Fatalf("CreateTemp() error:\n%+v", err)
 		}
 		defer f.Close()
-		if _, err := f.Write(got); err != nil {
+		current, err := encode(got)
+		if err != nil {
+			t.Fatalf("encode() error:\n%+v", err)
+		}
+		if _, err := f.Write(current); err != nil {
 			t.Fatalf("Write() error:\n%+v", err)
 		}
 		t.Errorf("%s (-got, +want):\n%s\nCheck %s for the current content", path, diff, f.Name())
@@ -67,9 +91,17 @@ func TestGenerate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Generate() error:\n%+v", err)
 	}
-	fixtures := map[string]string{
-		"akvorado/akvorado.json":        filepath.Join("testdata", "akvorado-expected.json"),
-		"akvorado/troubleshooting.json": filepath.Join("..", "..", "..", "docker", "grafana", "dashboards", "akvorado", "troubleshooting.json"),
+	fixtures := map[string]struct {
+		query string
+		path  string
+	}{
+		"akvorado/akvorado.json": {
+			query: filepath.Join("testdata", "akvorado.jq"),
+			path:  filepath.Join("testdata", "akvorado-expected.json"),
+		},
+		"akvorado/troubleshooting.json": {
+			path: filepath.Join("..", "..", "..", "docker", "grafana", "dashboards", "akvorado", "troubleshooting.json"),
+		},
 	}
 	if diff := helpers.Diff(len(dashboards), len(fixtures)); diff != "" {
 		t.Fatalf("Generate() number of dashboards (-got, +want):\n%s", diff)
@@ -80,7 +112,7 @@ func TestGenerate(t *testing.T) {
 			t.Errorf("Generate() unexpected dashboard %q", d.Path)
 			continue
 		}
-		checkFixture(t, d.Content, fixture)
+		checkFixture(t, d.Content, fixture.query, fixture.path)
 	}
 }
 
@@ -105,5 +137,5 @@ func TestCommunityPatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("patch() error:\n%+v", err)
 	}
-	checkFixture(t, got, filepath.Join("testdata", "community-expected.json"))
+	checkFixture(t, got, filepath.Join("testdata", "community.jq"), filepath.Join("testdata", "community-expected.json"))
 }
