@@ -6,28 +6,10 @@
       "url": "https://example.com/docs"
     },
     {
-      "asDropdown": true,
-      "icon": "",
-      "includeVars": false,
-      "keepTime": true,
-      "tags": [
-        "akvorado"
-      ],
-      "targetBlank": false,
-      "title": "Dashboards",
-      "tooltip": "",
-      "type": "dashboards"
+      "title": "Dashboards"
     },
     {
-      "asDropdown": false,
-      "icon": "external link",
-      "includeVars": false,
-      "keepTime": false,
-      "tags": [],
-      "targetBlank": true,
       "title": "UI",
-      "tooltip": "",
-      "type": "link",
       "url": "../ui"
     }
   ],
@@ -55,10 +37,7 @@
       "type": "row"
     },
     {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
+      "datasource": "${datasource}",
       "gridPos": {
         "h": 8,
         "w": 20,
@@ -66,16 +45,13 @@
         "y": 1
       },
       "id": 2,
-      "targets": [
-        {
-          "expr": "ClickHouseMetrics_Query{job=\"$Cluster\"} > 1.50"
-        }
+      "queries": [
+        "ClickHouseMetrics_Query{job=\"$Cluster\"} > 1.50"
       ],
       "title": "Queries",
       "type": "timeseries"
     },
     {
-      "collapsed": true,
       "gridPos": {
         "h": 1,
         "w": 24,
@@ -85,25 +61,7 @@
       "id": 8,
       "panels": [
         {
-          "datasource": {
-            "type": "loki",
-            "uid": "${loki}"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "drawStyle": "bars",
-                "fillOpacity": 60,
-                "lineWidth": 0,
-                "stacking": {
-                  "mode": "normal"
-                }
-              },
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
+          "datasource": "${loki}",
           "gridPos": {
             "h": 5,
             "w": 24,
@@ -111,35 +69,14 @@
             "y": 0
           },
           "id": 9,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": false
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "repeatDirection": "h",
-          "targets": [
-            {
-              "expr": "sum by (level) (count_over_time({service_name=\"clickhouse\"}[$__auto]))",
-              "legendFormat": "{{level}}",
-              "refId": "A"
-            }
+          "queries": [
+            "sum by (level) (count_over_time({service_name=\"clickhouse\"}[$__auto]))"
           ],
           "title": "Log volume",
-          "transparent": false,
           "type": "timeseries"
         },
         {
-          "datasource": {
-            "type": "loki",
-            "uid": "${loki}"
-          },
+          "datasource": "${loki}",
           "gridPos": {
             "h": 12,
             "w": 24,
@@ -147,27 +84,10 @@
             "y": 0
           },
           "id": 10,
-          "options": {
-            "dedupStrategy": "",
-            "enableLogDetails": true,
-            "prettifyLogMessage": false,
-            "showCommonLabels": false,
-            "showLabels": false,
-            "showLogContextToggle": false,
-            "showTime": true,
-            "sortOrder": "Descending",
-            "wrapLogMessage": true
-          },
-          "repeatDirection": "h",
-          "targets": [
-            {
-              "expr": "{service_name=\"clickhouse\"} | line_format \"[{{.service_name}}] {{__line__}}\"",
-              "maxLines": 500,
-              "refId": "A"
-            }
+          "queries": [
+            "{service_name=\"clickhouse\"} | line_format \"[{{.service_name}}] {{__line__}}\""
           ],
           "title": "Logs",
-          "transparent": false,
           "type": "logs"
         }
       ],
@@ -179,47 +99,24 @@
   "tags": [
     "akvorado"
   ],
-  "templating": {
-    "list": [
-      {
-        "allowCustomValue": true,
-        "auto": false,
-        "auto_count": 30,
-        "auto_min": "10s",
-        "includeAll": false,
-        "label": "Datasource",
-        "multi": false,
-        "name": "datasource",
-        "query": "prometheus",
-        "skipUrlSync": false,
-        "type": "datasource"
-      },
-      {
-        "label": "Cluster",
-        "name": "Cluster",
-        "type": "query"
-      },
-      {
-        "label": "Other Datasource",
-        "name": "Other",
-        "query": "tempo",
-        "type": "datasource"
-      },
-      {
-        "allowCustomValue": true,
-        "auto": false,
-        "auto_count": 30,
-        "auto_min": "10s",
-        "includeAll": false,
-        "label": "Loki",
-        "multi": false,
-        "name": "loki",
-        "query": "loki",
-        "skipUrlSync": false,
-        "type": "datasource"
-      }
-    ]
-  },
   "title": "ClickHouse",
-  "uid": "abc"
+  "uid": "abc",
+  "variables": [
+    {
+      "label": "Datasource",
+      "name": "datasource"
+    },
+    {
+      "label": "Cluster",
+      "name": "Cluster"
+    },
+    {
+      "label": "Other Datasource",
+      "name": "Other"
+    },
+    {
+      "label": "Loki",
+      "name": "loki"
+    }
+  ]
 }
