@@ -114,6 +114,7 @@ func akvoradoDashboard(infos []metrics.Info) *board {
 // overviewPanels returns the panels for the top of the dashboard.
 func overviewPanels() []*panel {
 	return []*panel{
+		diagramPanel(),
 		servicesPanel(),
 		timeseriesPanel("Received packets",
 			"Flow packets received by the inlet from the exporters.",
