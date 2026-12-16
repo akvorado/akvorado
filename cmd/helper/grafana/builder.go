@@ -17,7 +17,6 @@ import (
 	"github.com/grafana/grafana-foundation-sdk/go/logs"
 	"github.com/grafana/grafana-foundation-sdk/go/loki"
 	"github.com/grafana/grafana-foundation-sdk/go/prometheus"
-	"github.com/grafana/grafana-foundation-sdk/go/stat"
 	"github.com/grafana/grafana-foundation-sdk/go/statetimeline"
 	"github.com/grafana/grafana-foundation-sdk/go/timeseries"
 )
@@ -243,26 +242,6 @@ func threshold(color string, value ...float64) dashboardv2.Threshold {
 	return step
 }
 
-func statViz(unit string, steps ...dashboardv2.Threshold) *stat.VisualizationV2Builder {
-	return stat.NewVisualizationV2Builder().
-		Unit(unit).
-		ColorMode(common.BigValueColorModeValue).
-		GraphMode(common.BigValueGraphModeArea).
-		Orientation(common.VizOrientationAuto).
-		ReduceOptions(common.NewReduceDataOptionsBuilder().
-			Calcs([]string{"lastNotNull"}).
-			Fields("").
-			Values(false)).
-		Thresholds(dashboardv2.NewThresholdsConfigBuilder().
-			Mode(dashboardv2.ThresholdsModeAbsolute).
-			Steps(steps))
-}
-
-func statPanel(title, description, unit, expr string, steps ...dashboardv2.Threshold) *panel {
-	return newPanel(title, description, statViz(unit, steps...),
-		promQueries(target{expr, "__auto"})...).size(4, 4)
-}
-
 // servicesPanel returns a panel with the status of each service over time.
 func servicesPanel() *panel {
 	up := "Up"
@@ -302,7 +281,7 @@ func servicesPanel() *panel {
 
 // logPanels returns a panel with the volume of logs and a panel with the logs
 // for the provided LogQL stream selector.
-func logPanels(selector string) []*panel {
+func logPanels(selector, description string) []*panel {
 	volume := newPanel("Log volume", "Number of log lines by level.",
 		timeseries.NewVisualizationV2Builder().
 			Unit("short").
@@ -322,7 +301,7 @@ func logPanels(selector string) []*panel {
 			Datasource(datasource(lokiVariable)).
 			Expr(logVolumeQuery(selector)).
 			LegendFormat("{{level}}"))
-	lines := newPanel("Logs", "",
+	lines := newPanel("Logs", description,
 		logs.NewVisualizationV2Builder().
 			ShowTime(true).
 			WrapLogMessage(true).

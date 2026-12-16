@@ -107,7 +107,7 @@ func akvoradoDashboard(infos []metrics.Info) *board {
 		flush()
 	}
 
-	b.addRow("Logs", true, logPanels(fmt.Sprintf("{%s}", akvoradoServices))...)
+	b.addRow("Logs", true, logPanels(fmt.Sprintf("{%s}", akvoradoServices), "")...)
 	return b
 }
 

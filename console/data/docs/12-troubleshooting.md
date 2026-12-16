@@ -4,7 +4,10 @@
 > Please read this page carefully before you open an issue or start a discussion.
 
 > [!TIP]
-> This guide assumes that you use the *Docker Compose* setup. If you use a different setup, adapt the commands as needed.
+> This guide assumes that you use the *Docker Compose* setup. If you use a
+> different setup, adapt the commands as needed. When the Prometheus and Grafana
+> profiles are [enabled](13-operating.md#docker-compose), the *Akvorado
+> troubleshooting* dashboard in Grafana shows the metrics used in this guide.
 
 As explained in [how Akvorado works](80-design.md), Akvorado has several
 components. To troubleshoot an issue, inspect each component.
@@ -16,6 +19,12 @@ Your routers send flows to the *inlet*, which sends them to *Kafka*. The
 *ClickHouse*. The *orchestrator* configures *Kafka* and *ClickHouse* and
 provides the configuration for the *inlet* and *outlet*. The *console* (not shown
 here) queries *ClickHouse* to display flows to users.
+
+<!-- grafana
+description: >-
+  Follow a flow from the exporters to ClickHouse to troubleshoot Akvorado. Each
+  row matches a section of the troubleshooting documentation.
+-->
 
 ## Basic checks
 
@@ -34,6 +43,20 @@ You can recover space with `docker system prune` or get more details with
 `docker system df -v`. See the documentation about
 [operations](13-operating.md#clickhouse) on how to check space usage for
 ClickHouse.
+
+<!-- grafana
+panels:
+  - title: Free disk space
+    description: >-
+      A full disk is a common cause of failure.
+    unit: percentunit
+    max: 1
+    queries:
+      - expr: >-
+          min by (mountpoint) (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|efivarfs|vfat"}
+          / node_filesystem_size_bytes)
+        legend: "{{mountpoint}}"
+-->
 
 > [!CAUTION]
 > Do **not** use `docker system prune -a` unless you are sure that all your
@@ -59,6 +82,24 @@ traefik                    Up 28 minutes
 
 Make sure that all components are present. If a component is missing, restarting,
 unhealthy, or not working correctly, check its logs:
+
+<!-- grafana
+panels:
+  - type: services
+  - title: Container memory
+    description: Memory used by each container.
+    unit: bytes
+    queries:
+      - expr: sum by (name) (container_memory_rss)
+        legend: "{{name}}"
+  - type: logs
+    description: >-
+      This only shows warnings and errors from the Akvorado services. The
+      Akvorado metrics dashboard has all their logs.
+    selector: >-
+      {service_name=~"akvorado-(inlet|outlet|orchestrator|console)",
+      level=~"warning|error|critical"}
+-->
 
 ```console
 $ docker compose logs akvorado-inlet
@@ -96,17 +137,12 @@ $ curl -s http://127.0.0.1:8080/api/v0/inlet/metrics | grep 'akvorado_.*_error'
 ```
 
 > [!TIP]
-> When the Prometheus and Grafana profiles are
-> [enabled](13-operating.md#docker-compose), the *Akvorado troubleshooting*
-> dashboard in Grafana shows the metrics used in this guide.
-
-> [!TIP]
 > To see what these metrics look like on a working system, replace
 > `http://127.0.0.1:8080` with `https://demo.akvorado.net`. Only the `metrics`
 > endpoints are public there. The other ones, like `/api/v0/outlet/flows`, stay
 > on the private port and answer 404.
 
-### Inlet service
+## Inlet service
 
 The inlet service receives NetFlow/IPFIX/sFlow packets and sends them to
 Kafka. First, check if you are receiving packets from exporters (your routers):
@@ -125,6 +161,28 @@ If your exporters are not listed, check their configuration. You can also use
 `tcpdump` to verify that they are sending packets. Replace the IP with the IP
 address of the exporter and the port with the correct port (2055 for NetFlow,
 4739 for IPFIX and 6343 for sFlow).
+
+<!-- grafana
+panels:
+  - title: Packets received from exporters
+    description: >-
+      You should see each exporter here. If one is missing, check its
+      configuration and use tcpdump to see if its packets reach the host.
+    unit: pps
+    queries:
+      - expr: sum by (exporter) (rate(akvorado_inlet_flow_input_udp_packets_total[$__rate_interval]))
+        legend: "{{exporter}}"
+  - title: Packets dropped
+    description: >-
+      The kernel drops packets when the inlet is too slow to read them. Errors
+      are packets the inlet could not receive. You want both at zero.
+    unit: pps
+    queries:
+      - expr: sum(rate(akvorado_inlet_flow_input_udp_in_dropped_packets_total[$__rate_interval]))
+        legend: dropped
+      - expr: sum(rate(akvorado_inlet_flow_input_udp_errors_total[$__rate_interval]))
+        legend: errors
+-->
 
 ```console
 # tcpdump -c3 -pni any host 241.107.1.12 and port 2055
@@ -158,7 +216,21 @@ akvorado_inlet_kafka_sent_messages_total{exporter="241.107.1.15"} 8123
 
 If no messages appear here, there may be a problem with Kafka.
 
-### Kafka
+<!-- grafana
+panels:
+  - title: Messages sent to Kafka
+    description: >-
+      You should see each exporter here too. If nothing shows up, look at the
+      error rate and check Kafka.
+    unit: ops
+    queries:
+      - expr: sum by (exporter) (rate(akvorado_inlet_kafka_sent_messages_total[$__rate_interval]))
+        legend: "{{exporter}}"
+      - expr: sum(rate(akvorado_inlet_kafka_errors_total[$__rate_interval]))
+        legend: errors
+-->
+
+## Kafka
 
 The *inlet* sends messages to Kafka, and the *outlet* takes them from
 Kafka. The Docker Compose setup comes with [UI for Apache
@@ -182,7 +254,65 @@ pushing messages. In “consumers”, you should have `akvorado-outlet`, with at
 least one member. The consumer lag should be stable (and low). This is the
 number of messages that the *outlet* has not yet processed.
 
-### Outlet
+<!-- grafana
+panels:
+  - title: Brokers and consumers
+    description: >-
+      Number of brokers in the cluster and of members in each consumer group.
+      You need at least one broker, and one member for the outlet.
+    unit: short
+    queries:
+      - expr: max(kafka_brokers)
+        legend: brokers
+      - expr: sum by (consumergroup) (kafka_consumergroup_members)
+        legend: "members of {{consumergroup}}"
+  - title: Messages by topic
+    description: >-
+      Kafka's own count of the messages written to each topic. The flows topic
+      gets messages as long as the inlet receives packets.
+    unit: ops
+    queries:
+      - expr: sum by (topic) (rate(kafka_topic_partition_current_offset{topic!="__consumer_offsets"}[$__rate_interval]))
+        legend: "{{topic}}"
+  - title: Consumer lag by group
+    description: >-
+      Messages each consumer group has not committed yet, according to Kafka. A
+      low and stable value is normal.
+    unit: short
+    queries:
+      - expr: sum by (consumergroup, topic) (kafka_consumergroup_uncommitted_offsets)
+        legend: "{{consumergroup}} on {{topic}}"
+  - title: Messages in and out
+    description: >-
+      Messages the inlet sends and messages the outlet receives. The two lines
+      should overlap.
+    unit: ops
+    queries:
+      - expr: sum(rate(akvorado_inlet_kafka_sent_messages_total[$__rate_interval]))
+        legend: sent by inlet
+      - expr: sum(rate(akvorado_outlet_kafkainput_received_messages_total[$__rate_interval]))
+        legend: received by outlet
+  - title: Consumer lag
+    description: >-
+      Messages the outlet has not processed yet. If it keeps growing, the outlet
+      is too slow and the scaling guide can help.
+    unit: short
+    queries:
+      - expr: max(akvorado_outlet_kafkainput_consumergroup_lag_messages)
+        legend: lag
+  - title: Outlet workers
+    description: >-
+      Workers reading from Kafka. The outlet adds workers when ClickHouse can
+      accept more flows.
+    unit: short
+    queries:
+      - expr: sum(akvorado_outlet_kafkainput_workers)
+        legend: workers
+      - expr: max(akvorado_outlet_kafkainput_max_workers)
+        legend: maximum
+-->
+
+## Outlet
 
 The *outlet* is the most complex component. Check if it works correctly with
 this command (it should show one processed flow):
@@ -240,6 +370,37 @@ If `akvorado_outlet_core_received_raw_flows_total` increases but
 `akvorado_outlet_core_received_flows_total` does not, there is an error
 **decoding the flows**.
 
+<!-- grafana
+panels:
+  - title: Flow pipeline
+    description: >-
+      The outlet reads raw flows from Kafka, decodes them into flows, enriches
+      them, then forwards them. If raw flows come in but no flows are received,
+      decoding fails. If flows are received but not forwarded, enrichment fails.
+    unit: ops
+    queries:
+      - expr: sum(rate(akvorado_outlet_core_received_raw_flows_total[$__rate_interval]))
+        legend: raw flows
+      - expr: sum(rate(akvorado_outlet_core_received_flows_total[$__rate_interval]))
+        legend: received flows
+      - expr: sum(rate(akvorado_outlet_core_forwarded_flows_total[$__rate_interval]))
+        legend: forwarded flows
+  - title: Decoding errors
+    description: >-
+      Errors while decoding flows. With NetFlow, a few are normal until the
+      exporter sends its templates.
+    unit: ops
+    queries:
+      - expr: sum by (error) (rate(akvorado_outlet_flow_decoder_netflow_errors_total[$__rate_interval]))
+        legend: "NetFlow: {{error}}"
+      - expr: sum by (error) (rate(akvorado_outlet_flow_decoder_sflow_errors_total[$__rate_interval]))
+        legend: "sFlow: {{error}}"
+      - expr: sum by (name) (rate(akvorado_outlet_flow_decoder_errors_total[$__rate_interval]))
+        legend: "{{name}}"
+      - expr: sum(rate(akvorado_outlet_core_raw_flows_errors_total[$__rate_interval]))
+        legend: raw flows
+-->
+
 Check this command to find clues:
 
 ```console
@@ -264,6 +425,19 @@ If you only see `OptionsDataFlowSet` and `OptionsTemplateFlowSet` but never
 records. Only data records produce flows. This is an exporter-side problem: make
 sure the flow monitor is attached to interfaces that carry traffic.
 
+<!-- grafana
+panels:
+  - title: NetFlow records
+    description: >-
+      If you only see options records and no data records, the exporter is not
+      exporting flows. Check that the flow monitor is attached to interfaces
+      with traffic.
+    unit: ops
+    queries:
+      - expr: sum by (type) (rate(akvorado_outlet_flow_decoder_netflow_records_total[$__rate_interval]))
+        legend: "{{type}}"
+-->
+
 If `akvorado_outlet_core_received_flows_total` increases but
 `akvorado_outlet_core_forwarded_flows_total` does not, there is an error
 **enriching the flows**. Check with this command:
@@ -285,8 +459,43 @@ Here is a list of errors that you may find:
 - `input and output interfaces missing` means that the flow does not contain input
   and output interface indexes. Fix this on the exporter.
 
+<!-- grafana
+panels:
+  - title: Enrichment errors
+    description: >-
+      Flows the outlet dropped. "metadata missing" points to SNMP or gNMI.
+      "sampling rate missing" is normal at start only. "input and output
+      interfaces missing" has to be fixed on the exporter.
+    unit: ops
+    queries:
+      - expr: sum by (error) (rate(akvorado_outlet_core_flows_errors_total[$__rate_interval]))
+        legend: "{{error}}"
+-->
+
 A convenient way to check if the SNMP configuration is correct is to use
 `tcpdump`.
+
+<!-- grafana
+panels:
+  - title: Metadata requests
+    description: >-
+      Requests for the names of exporters and interfaces. Errors mean that an
+      exporter does not answer, for example because the SNMP community is wrong.
+    unit: ops
+    queries:
+      - expr: sum(rate(akvorado_outlet_metadata_provider_requests_total[$__rate_interval]))
+        legend: requests
+      - expr: sum(rate(akvorado_outlet_metadata_provider_errors_total[$__rate_interval]))
+        legend: errors
+      - expr: sum(rate(akvorado_outlet_metadata_provider_skips_total[$__rate_interval]))
+        legend: no answer
+  - title: SNMP errors by exporter
+    description: Failed SNMP requests for each exporter.
+    unit: ops
+    queries:
+      - expr: sum by (exporter) (rate(akvorado_outlet_metadata_provider_snmp_poller_error_requests_total[$__rate_interval]))
+        legend: "{{exporter}}"
+-->
 
 ```console
 # nsenter -t $(pgrep -fo "akvorado outlet") -n tcpdump -c3 -pni eth0 port 161
@@ -328,7 +537,33 @@ akvorado_outlet_clickhouse_flow_per_batch_count 163
 If the errors are not increasing and `flow_per_batch_sum` is increasing,
 everything is working correctly.
 
-### ClickHouse
+<!-- grafana
+panels:
+  - title: Flows sent to ClickHouse
+    description: Flows the outlet inserts into ClickHouse.
+    unit: ops
+    queries:
+      - expr: sum(rate(akvorado_outlet_clickhouse_flow_per_batch_sum[$__rate_interval]))
+        legend: flows
+  - title: Insert errors
+    description: Errors while inserting into ClickHouse. There should be none.
+    unit: ops
+    queries:
+      - expr: sum by (error) (rate(akvorado_outlet_clickhouse_errors_total[$__rate_interval]))
+        legend: "{{error}}"
+  - title: Insert time
+    description: >-
+      Time to insert one batch of flows. A high value means ClickHouse is too
+      slow.
+    unit: s
+    queries:
+      - expr: histogram_quantile(0.5, sum by (le) (rate(akvorado_outlet_clickhouse_insert_time_seconds_bucket[$__rate_interval])))
+        legend: p50
+      - expr: histogram_quantile(0.99, sum by (le) (rate(akvorado_outlet_clickhouse_insert_time_seconds_bucket[$__rate_interval])))
+        legend: p99
+-->
+
+## ClickHouse
 
 The last component to check is ClickHouse. Connect to it with this command:
 
@@ -385,6 +620,26 @@ SELECT (now()-max(TimeReceived))/60
 FROM flows
 ```
 
+<!-- grafana
+panels:
+  - title: Inserted rows
+    description: >-
+      Rows inserted into all tables, aggregated ones included. At zero,
+      ClickHouse receives nothing.
+    unit: rowsps
+    queries:
+      - expr: sum(rate(ClickHouseProfileEvents_InsertedRows[$__rate_interval]))
+        legend: rows
+  - title: Delayed inserts
+    description: >-
+      ClickHouse slows down inserts when it has too many parts to merge.
+      Anything above zero means it is behind.
+    unit: ops
+    queries:
+      - expr: sum(rate(ClickHouseProfileEvents_DelayedInserts[$__rate_interval]))
+        legend: delayed
+-->
+
 If you still have problems, check the errors that are reported by ClickHouse:
 
 ```sql
@@ -394,7 +649,21 @@ ORDER BY last_error_time LIMIT 10
 FORMAT Vertical
 ```
 
-### Console
+<!-- grafana
+panels:
+  - title: Failed queries
+    description: >-
+      Queries that fail in ClickHouse. Failed inserts come from the outlet,
+      failed selects mostly from the console.
+    unit: ops
+    queries:
+      - expr: sum(rate(ClickHouseProfileEvents_FailedInsertQuery[$__rate_interval]))
+        legend: inserts
+      - expr: sum(rate(ClickHouseProfileEvents_FailedSelectQuery[$__rate_interval]))
+        legend: selects
+-->
+
+## Console
 
 The most common console problems are empty widgets or no flows shown in the
 “visualize” tab. Both problems indicate that interface classification is not

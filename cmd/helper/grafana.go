@@ -16,6 +16,10 @@ import (
 
 var grafanaCommunity bool
 
+// grafanaTroubleshootingDoc is the path to the annotated troubleshooting
+// documentation.
+const grafanaTroubleshootingDoc = "console/data/docs/12-troubleshooting.md"
+
 // grafanaCmd generates the Grafana dashboards for Akvorado and fetch community
 // dashboards for the dependencies.
 var grafanaCmd = &cobra.Command{
@@ -35,7 +39,11 @@ var grafanaCmd = &cobra.Command{
 			if err != nil {
 				return err
 			}
-			dashboards, err = grafana.Generate(m)
+			doc, err := os.ReadFile(grafanaTroubleshootingDoc)
+			if err != nil {
+				return fmt.Errorf("unable to read the troubleshooting documentation: %w", err)
+			}
+			dashboards, err = grafana.Generate(m, doc)
 			if err != nil {
 				return err
 			}

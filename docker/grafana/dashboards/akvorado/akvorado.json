@@ -7,7 +7,7 @@
   "spec": {
     "annotations": [],
     "cursorSync": "Crosshair",
-    "description": "Metrics of the Akvorado services. The panels below the overview are generated from the metrics declared in the source code. Panels without data are hidden.",
+    "description": "Metrics of the Akvorado services. The panels below the overview are generated from the metrics declared in the source code.",
     "editable": true,
     "elements": {
       "panel-1": {

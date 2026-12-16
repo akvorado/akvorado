@@ -22,8 +22,13 @@ func docLink(page string) cog.Builder[dashboardv2.DashboardLink] {
 		TargetBlank(true)
 }
 
-// Generate builds the dashboards specific to Akvorado.
-func Generate(infos []metrics.Info) ([]Dashboard, error) {
+// Generate builds the dashboards specific to Akvorado. The troubleshooting
+// dashboard is defined in the troubleshooting documentation.
+func Generate(infos []metrics.Info, troubleshootingDoc []byte) ([]Dashboard, error) {
+	troubleshooting, err := troubleshootingDashboard(troubleshootingDoc)
+	if err != nil {
+		return nil, fmt.Errorf("unable to build the troubleshooting dashboard: %w", err)
+	}
 	var dashboards []Dashboard
 	for _, d := range []struct {
 		path  string
@@ -31,7 +36,7 @@ func Generate(infos []metrics.Info) ([]Dashboard, error) {
 		link  cog.Builder[dashboardv2.DashboardLink]
 	}{
 		{"akvorado/akvorado.json", akvoradoDashboard(infos), docLink("metrics")},
-		{"akvorado/troubleshooting.json", troubleshootingDashboard(), docLink("troubleshooting")},
+		{"akvorado/troubleshooting.json", troubleshooting, docLink("troubleshooting")},
 	} {
 		content, err := d.board.render(d.link)
 		if err != nil {

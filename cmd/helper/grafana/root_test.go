@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"akvorado/cmd/helper/metrics"
@@ -87,7 +88,11 @@ func TestGenerate(t *testing.T) {
 		{Name: "akvorado_outlet_clickhouse_insert_time_seconds", Type: "histogram"},
 		{Name: "akvorado_outlet_kafkainput_workers", Type: "gauge"},
 	}
-	dashboards, err := Generate(info)
+	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "console", "data", "docs", "12-troubleshooting.md"))
+	if err != nil {
+		t.Fatalf("ReadFile() error:\n%+v", err)
+	}
+	dashboards, err := Generate(info, doc)
 	if err != nil {
 		t.Fatalf("Generate() error:\n%+v", err)
 	}
@@ -138,4 +143,71 @@ func TestCommunityPatch(t *testing.T) {
 		t.Fatalf("patch() error:\n%+v", err)
 	}
 	checkFixture(t, got, filepath.Join("testdata", "community.jq"), filepath.Join("testdata", "community-expected.json"))
+}
+
+func TestTroubleshootingDashboardErrors(t *testing.T) {
+	for _, tc := range []struct {
+		description string
+		doc         string
+		err         string
+	}{
+		{
+			description: "no comment",
+			doc: `# Title
+`,
+			err: "no panel defined for the troubleshooting dashboard",
+		}, {
+			description: "unknown field",
+			doc: `## Inlet
+
+<!-- grafana
+unknown: 1
+-->
+`,
+			err: "field unknown not found",
+		}, {
+			description: "panels without section",
+			doc: `<!-- grafana
+panels:
+  - type: services
+-->
+`,
+			err: "no section for the panels",
+		}, {
+			description: "heading in a code block",
+			doc:         "```console\n# Inlet\n```\n\n<!-- grafana\npanels:\n  - type: services\n-->\n",
+			err:         "no section for the panels",
+		}, {
+			description: "unknown type",
+			doc: `## Inlet
+
+<!-- grafana
+panels:
+  - type: gauge
+    title: Flows
+-->
+`,
+			err: `section "Inlet", panel "Flows": unknown panel type "gauge"`,
+		}, {
+			description: "panel without query",
+			doc: `## Inlet
+
+<!-- grafana
+panels:
+  - title: Flows
+-->
+`,
+			err: `section "Inlet", panel "Flows": a panel needs a title and queries`,
+		},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			_, err := troubleshootingDashboard([]byte(tc.doc))
+			if err == nil {
+				t.Fatal("troubleshootingDashboard() did not return an error")
+			}
+			if !strings.Contains(err.Error(), tc.err) {
+				t.Fatalf("troubleshootingDashboard() error:\n%+v\nwant: %s", err, tc.err)
+			}
+		})
+	}
 }
