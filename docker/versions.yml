@@ -27,15 +27,15 @@ services:
   grafana:
     image: grafana/grafana:13.3-slim # \d+\.\d+-slim
   alloy:
-    image: grafana/alloy:v1.22.0 # v\d+\.\d+\.\d+
+    image: grafana/alloy:v1.22.1 # v\d+\.\d+\.\d+
   loki:
     image: grafana/loki:3.7 # \d+\.\d+
   prometheus:
-    image: prom/prometheus:v3.16.0 # v\d+\.\d+\.\d+
+    image: prom/prometheus:v3.17.0 # v\d+\.\d+\.\d+
   node-exporter:
     image: prom/node-exporter:v1.13.1 # v\d+\.\d+\.\d+
   cadvisor:
-    image: ghcr.io/google/cadvisor:0.60 # \d+\.\d+
+    image: ghcr.io/google/cadvisor:0.61 # \d+\.\d+
   kafka-ui:
     image: kafbat/kafka-ui:v1.5.1 # v\d+\.\d+\.\d+
     # image: ghcr.io/kafbat/kafka-ui:v1.4.2
