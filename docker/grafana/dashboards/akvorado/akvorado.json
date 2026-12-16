@@ -15,7 +15,7 @@
         "spec": {
           "id": 1,
           "title": "Flow path",
-          "description": "Path of a flow through the components. The border of a component is red when it is down.",
+          "description": "Values on the path of a flow, from the exporters to ClickHouse.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -33,7 +33,7 @@
                       },
                       "spec": {
                         "expr": "count(sum by (exporter) (rate(akvorado_inlet_flow_input_udp_packets_total[$__rate_interval])) \u003e 0) or vector(0)",
-                        "legendFormat": "Exporters: sending flows"
+                        "legendFormat": "Exporters"
                       }
                     },
                     "refId": "A",
@@ -52,7 +52,7 @@
                       },
                       "spec": {
                         "expr": "sum(rate(akvorado_inlet_flow_input_udp_packets_total[$__rate_interval])) or vector(0)",
-                        "legendFormat": "Exporters to Inlet"
+                        "legendFormat": "Received packets"
                       }
                     },
                     "refId": "B",
@@ -70,8 +70,8 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "min(up{job=\"akvorado-inlet\"})",
-                        "legendFormat": "Inlet up"
+                        "expr": "sum(rate(akvorado_inlet_flow_input_udp_in_dropped_packets_total[$__rate_interval])) or vector(0)",
+                        "legendFormat": "Dropped packets"
                       }
                     },
                     "refId": "C",
@@ -89,8 +89,8 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "sum(rate(akvorado_inlet_flow_input_udp_in_dropped_packets_total[$__rate_interval])) or vector(0)",
-                        "legendFormat": "Inlet: dropped packets"
+                        "expr": "sum(rate(akvorado_inlet_kafka_sent_messages_total[$__rate_interval])) or vector(0)",
+                        "legendFormat": "Sent to Kafka"
                       }
                     },
                     "refId": "D",
@@ -108,8 +108,8 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "sum(rate(akvorado_inlet_kafka_sent_messages_total[$__rate_interval])) or vector(0)",
-                        "legendFormat": "Inlet to Kafka"
+                        "expr": "max(kafka_consumer_lag_millis{consumergroup=\"akvorado-outlet\"}) / 1000",
+                        "legendFormat": "Consumer lag"
                       }
                     },
                     "refId": "E",
@@ -127,8 +127,8 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "min(up{job=\"kafka\"})",
-                        "legendFormat": "Kafka up"
+                        "expr": "sum(rate(akvorado_outlet_kafkainput_received_messages_total[$__rate_interval])) or vector(0)",
+                        "legendFormat": "Read from Kafka"
                       }
                     },
                     "refId": "F",
@@ -146,8 +146,8 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "max(akvorado_outlet_kafkainput_consumergroup_lag_messages) or vector(0)",
-                        "legendFormat": "Kafka: consumer lag"
+                        "expr": "sum(rate(akvorado_outlet_core_flows_errors_total[$__rate_interval])) or vector(0)",
+                        "legendFormat": "Flows with errors"
                       }
                     },
                     "refId": "G",
@@ -165,8 +165,8 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "sum(rate(akvorado_outlet_kafkainput_received_messages_total[$__rate_interval])) or vector(0)",
-                        "legendFormat": "Kafka to Outlet"
+                        "expr": "sum(rate(akvorado_outlet_clickhouse_flow_per_batch_sum[$__rate_interval])) or vector(0)",
+                        "legendFormat": "Sent to ClickHouse"
                       }
                     },
                     "refId": "H",
@@ -184,87 +184,11 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "min(up{job=\"akvorado-outlet\"})",
-                        "legendFormat": "Outlet up"
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(akvorado_outlet_clickhouse_insert_time_seconds_bucket[$__rate_interval])))",
+                        "legendFormat": "Insert time (p99)"
                       }
                     },
                     "refId": "I",
-                    "hidden": false
-                  }
-                },
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "expr": "sum(rate(akvorado_outlet_core_flows_errors_total[$__rate_interval])) or vector(0)",
-                        "legendFormat": "Outlet: flows with errors"
-                      }
-                    },
-                    "refId": "J",
-                    "hidden": false
-                  }
-                },
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "expr": "sum(rate(akvorado_outlet_clickhouse_flow_per_batch_sum[$__rate_interval])) or vector(0)",
-                        "legendFormat": "Outlet to ClickHouse"
-                      }
-                    },
-                    "refId": "K",
-                    "hidden": false
-                  }
-                },
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "expr": "min(up{job=~\"clickhouse.*\"})",
-                        "legendFormat": "ClickHouse up"
-                      }
-                    },
-                    "refId": "L",
-                    "hidden": false
-                  }
-                },
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "expr": "histogram_quantile(0.99, sum by (le) (rate(akvorado_outlet_clickhouse_insert_time_seconds_bucket[$__rate_interval])))",
-                        "legendFormat": "ClickHouse: insert time (p99)"
-                      }
-                    },
-                    "refId": "M",
                     "hidden": false
                   }
                 }
@@ -275,745 +199,25 @@
           },
           "vizConfig": {
             "kind": "VizConfig",
-            "group": "canvas",
+            "group": "stat",
             "version": "",
             "spec": {
               "options": {
-                "inlineEditing": false,
-                "showAdvancedTypes": false,
-                "panZoom": false,
-                "infinitePan": false,
-                "root": {
-                  "name": "Diagram",
-                  "type": "frame",
-                  "elements": [
-                    {
-                      "name": "Exporters",
-                      "type": "rectangle",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 16,
-                        "text": {
-                          "fixed": "Exporters",
-                          "mode": "fixed"
-                        },
-                        "valign": "top"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 12,
-                        "left": 1,
-                        "right": 87,
-                        "bottom": 12
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      },
-                      "border": {
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "width": 2,
-                        "radius": 0
-                      },
-                      "connections": [
-                        {
-                          "source": {
-                            "x": 1,
-                            "y": 0
-                          },
-                          "target": {
-                            "x": -1,
-                            "y": 0
-                          },
-                          "targetName": "Inlet",
-                          "path": "straight",
-                          "color": {
-                            "fixed": "text"
-                          },
-                          "size": {
-                            "min": 1,
-                            "max": 10,
-                            "fixed": 2
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Exporters value",
-                      "type": "metric-value",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 20,
-                        "text": {
-                          "field": "Exporters: sending flows",
-                          "fixed": "",
-                          "mode": "field"
-                        },
-                        "valign": "middle"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 36,
-                        "left": 1,
-                        "right": 87,
-                        "bottom": 36
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    },
-                    {
-                      "name": "Exporters caption",
-                      "type": "text",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 11,
-                        "text": {
-                          "fixed": "sending flows",
-                          "mode": "fixed"
-                        },
-                        "valign": "middle"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 66,
-                        "left": 1,
-                        "right": 87,
-                        "bottom": 16
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    },
-                    {
-                      "name": "Exporters to Inlet",
-                      "type": "metric-value",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 13,
-                        "text": {
-                          "field": "Exporters to Inlet",
-                          "fixed": "",
-                          "mode": "field"
-                        },
-                        "valign": "bottom"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 20,
-                        "left": 13,
-                        "right": 77.5,
-                        "bottom": 54
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    },
-                    {
-                      "name": "Inlet",
-                      "type": "rectangle",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 16,
-                        "text": {
-                          "fixed": "Inlet",
-                          "mode": "fixed"
-                        },
-                        "valign": "top"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 12,
-                        "left": 22.5,
-                        "right": 65.5,
-                        "bottom": 12
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      },
-                      "border": {
-                        "color": {
-                          "fixed": "text",
-                          "field": "Inlet up"
-                        },
-                        "width": 2,
-                        "radius": 0
-                      },
-                      "connections": [
-                        {
-                          "source": {
-                            "x": 1,
-                            "y": 0
-                          },
-                          "target": {
-                            "x": -1,
-                            "y": 0
-                          },
-                          "targetName": "Kafka",
-                          "path": "straight",
-                          "color": {
-                            "fixed": "text"
-                          },
-                          "size": {
-                            "min": 1,
-                            "max": 10,
-                            "fixed": 2
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Inlet value",
-                      "type": "metric-value",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 20,
-                        "text": {
-                          "field": "Inlet: dropped packets",
-                          "fixed": "",
-                          "mode": "field"
-                        },
-                        "valign": "middle"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 36,
-                        "left": 22.5,
-                        "right": 65.5,
-                        "bottom": 36
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    },
-                    {
-                      "name": "Inlet caption",
-                      "type": "text",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 11,
-                        "text": {
-                          "fixed": "dropped packets",
-                          "mode": "fixed"
-                        },
-                        "valign": "middle"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 66,
-                        "left": 22.5,
-                        "right": 65.5,
-                        "bottom": 16
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    },
-                    {
-                      "name": "Inlet to Kafka",
-                      "type": "metric-value",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 13,
-                        "text": {
-                          "field": "Inlet to Kafka",
-                          "fixed": "",
-                          "mode": "field"
-                        },
-                        "valign": "bottom"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 20,
-                        "left": 34.5,
-                        "right": 56,
-                        "bottom": 54
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    },
-                    {
-                      "name": "Kafka",
-                      "type": "rectangle",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 16,
-                        "text": {
-                          "fixed": "Kafka",
-                          "mode": "fixed"
-                        },
-                        "valign": "top"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 12,
-                        "left": 44,
-                        "right": 44,
-                        "bottom": 12
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      },
-                      "border": {
-                        "color": {
-                          "fixed": "text",
-                          "field": "Kafka up"
-                        },
-                        "width": 2,
-                        "radius": 0
-                      },
-                      "connections": [
-                        {
-                          "source": {
-                            "x": 1,
-                            "y": 0
-                          },
-                          "target": {
-                            "x": -1,
-                            "y": 0
-                          },
-                          "targetName": "Outlet",
-                          "path": "straight",
-                          "color": {
-                            "fixed": "text"
-                          },
-                          "size": {
-                            "min": 1,
-                            "max": 10,
-                            "fixed": 2
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Kafka value",
-                      "type": "metric-value",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 20,
-                        "text": {
-                          "field": "Kafka: consumer lag",
-                          "fixed": "",
-                          "mode": "field"
-                        },
-                        "valign": "middle"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 36,
-                        "left": 44,
-                        "right": 44,
-                        "bottom": 36
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    },
-                    {
-                      "name": "Kafka caption",
-                      "type": "text",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 11,
-                        "text": {
-                          "fixed": "consumer lag",
-                          "mode": "fixed"
-                        },
-                        "valign": "middle"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 66,
-                        "left": 44,
-                        "right": 44,
-                        "bottom": 16
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    },
-                    {
-                      "name": "Kafka to Outlet",
-                      "type": "metric-value",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 13,
-                        "text": {
-                          "field": "Kafka to Outlet",
-                          "fixed": "",
-                          "mode": "field"
-                        },
-                        "valign": "bottom"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 20,
-                        "left": 56,
-                        "right": 34.5,
-                        "bottom": 54
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    },
-                    {
-                      "name": "Outlet",
-                      "type": "rectangle",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 16,
-                        "text": {
-                          "fixed": "Outlet",
-                          "mode": "fixed"
-                        },
-                        "valign": "top"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 12,
-                        "left": 65.5,
-                        "right": 22.5,
-                        "bottom": 12
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      },
-                      "border": {
-                        "color": {
-                          "fixed": "text",
-                          "field": "Outlet up"
-                        },
-                        "width": 2,
-                        "radius": 0
-                      },
-                      "connections": [
-                        {
-                          "source": {
-                            "x": 1,
-                            "y": 0
-                          },
-                          "target": {
-                            "x": -1,
-                            "y": 0
-                          },
-                          "targetName": "ClickHouse",
-                          "path": "straight",
-                          "color": {
-                            "fixed": "text"
-                          },
-                          "size": {
-                            "min": 1,
-                            "max": 10,
-                            "fixed": 2
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Outlet value",
-                      "type": "metric-value",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 20,
-                        "text": {
-                          "field": "Outlet: flows with errors",
-                          "fixed": "",
-                          "mode": "field"
-                        },
-                        "valign": "middle"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 36,
-                        "left": 65.5,
-                        "right": 22.5,
-                        "bottom": 36
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    },
-                    {
-                      "name": "Outlet caption",
-                      "type": "text",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 11,
-                        "text": {
-                          "fixed": "flows with errors",
-                          "mode": "fixed"
-                        },
-                        "valign": "middle"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 66,
-                        "left": 65.5,
-                        "right": 22.5,
-                        "bottom": 16
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    },
-                    {
-                      "name": "Outlet to ClickHouse",
-                      "type": "metric-value",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 13,
-                        "text": {
-                          "field": "Outlet to ClickHouse",
-                          "fixed": "",
-                          "mode": "field"
-                        },
-                        "valign": "bottom"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 20,
-                        "left": 77.5,
-                        "right": 13,
-                        "bottom": 54
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    },
-                    {
-                      "name": "ClickHouse",
-                      "type": "rectangle",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 16,
-                        "text": {
-                          "fixed": "ClickHouse",
-                          "mode": "fixed"
-                        },
-                        "valign": "top"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 12,
-                        "left": 87,
-                        "right": 1,
-                        "bottom": 12
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      },
-                      "border": {
-                        "color": {
-                          "fixed": "text",
-                          "field": "ClickHouse up"
-                        },
-                        "width": 2,
-                        "radius": 0
-                      }
-                    },
-                    {
-                      "name": "ClickHouse value",
-                      "type": "metric-value",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 20,
-                        "text": {
-                          "field": "ClickHouse: insert time (p99)",
-                          "fixed": "",
-                          "mode": "field"
-                        },
-                        "valign": "middle"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 36,
-                        "left": 87,
-                        "right": 1,
-                        "bottom": 36
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    },
-                    {
-                      "name": "ClickHouse caption",
-                      "type": "text",
-                      "config": {
-                        "align": "center",
-                        "color": {
-                          "fixed": "text"
-                        },
-                        "size": 11,
-                        "text": {
-                          "fixed": "insert time (p99)",
-                          "mode": "fixed"
-                        },
-                        "valign": "middle"
-                      },
-                      "constraint": {
-                        "horizontal": "scale",
-                        "vertical": "scale"
-                      },
-                      "placement": {
-                        "top": 66,
-                        "left": 87,
-                        "right": 1,
-                        "bottom": 16
-                      },
-                      "background": {
-                        "color": {
-                          "fixed": "transparent"
-                        }
-                      }
-                    }
-                  ]
-                }
+                "graphMode": "area",
+                "colorMode": "value",
+                "justifyMode": "center",
+                "textMode": "value_and_name",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": {
+                  "values": false,
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": ""
+                },
+                "percentChangeColorMode": "standard",
+                "orientation": "vertical"
               },
               "fieldConfig": {
                 "defaults": {},
@@ -1021,38 +225,40 @@
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "Exporters: sending flows"
+                      "options": "Exporters"
                     },
                     "properties": [
                       {
                         "id": "unit",
                         "value": "short"
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "red",
+                              "value": null
+                            },
+                            {
+                              "color": "blue",
+                              "value": 1
+                            }
+                          ]
+                        }
                       }
                     ]
                   },
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "Exporters to Inlet"
+                      "options": "Received packets"
                     },
                     "properties": [
                       {
                         "id": "unit",
                         "value": "pps"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "Inlet up"
-                    },
-                    "properties": [
-                      {
-                        "id": "color",
-                        "value": {
-                          "mode": "thresholds"
-                        }
                       },
                       {
                         "id": "thresholds",
@@ -1064,7 +270,7 @@
                               "value": null
                             },
                             {
-                              "color": "green",
+                              "color": "blue",
                               "value": 1
                             }
                           ]
@@ -1075,38 +281,44 @@
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "Inlet: dropped packets"
+                      "options": "Dropped packets"
                     },
                     "properties": [
                       {
                         "id": "unit",
                         "value": "pps"
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "green",
+                              "value": null
+                            },
+                            {
+                              "color": "yellow",
+                              "value": 0.001
+                            },
+                            {
+                              "color": "red",
+                              "value": 5
+                            }
+                          ]
+                        }
                       }
                     ]
                   },
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "Inlet to Kafka"
+                      "options": "Sent to Kafka"
                     },
                     "properties": [
                       {
                         "id": "unit",
                         "value": "ops"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "Kafka up"
-                    },
-                    "properties": [
-                      {
-                        "id": "color",
-                        "value": {
-                          "mode": "thresholds"
-                        }
                       },
                       {
                         "id": "thresholds",
@@ -1118,7 +330,7 @@
                               "value": null
                             },
                             {
-                              "color": "green",
+                              "color": "blue",
                               "value": 1
                             }
                           ]
@@ -1129,120 +341,148 @@
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "Kafka: consumer lag"
-                    },
-                    "properties": [
-                      {
-                        "id": "unit",
-                        "value": "short"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "Kafka to Outlet"
-                    },
-                    "properties": [
-                      {
-                        "id": "unit",
-                        "value": "ops"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "Outlet up"
-                    },
-                    "properties": [
-                      {
-                        "id": "color",
-                        "value": {
-                          "mode": "thresholds"
-                        }
-                      },
-                      {
-                        "id": "thresholds",
-                        "value": {
-                          "mode": "absolute",
-                          "steps": [
-                            {
-                              "color": "red",
-                              "value": null
-                            },
-                            {
-                              "color": "green",
-                              "value": 1
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "Outlet: flows with errors"
-                    },
-                    "properties": [
-                      {
-                        "id": "unit",
-                        "value": "ops"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "Outlet to ClickHouse"
-                    },
-                    "properties": [
-                      {
-                        "id": "unit",
-                        "value": "ops"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "ClickHouse up"
-                    },
-                    "properties": [
-                      {
-                        "id": "color",
-                        "value": {
-                          "mode": "thresholds"
-                        }
-                      },
-                      {
-                        "id": "thresholds",
-                        "value": {
-                          "mode": "absolute",
-                          "steps": [
-                            {
-                              "color": "red",
-                              "value": null
-                            },
-                            {
-                              "color": "green",
-                              "value": 1
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "ClickHouse: insert time (p99)"
+                      "options": "Consumer lag"
                     },
                     "properties": [
                       {
                         "id": "unit",
                         "value": "s"
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "green",
+                              "value": null
+                            },
+                            {
+                              "color": "yellow",
+                              "value": 10
+                            },
+                            {
+                              "color": "red",
+                              "value": 30
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Read from Kafka"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "ops"
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "red",
+                              "value": null
+                            },
+                            {
+                              "color": "blue",
+                              "value": 1
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Flows with errors"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "ops"
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "green",
+                              "value": null
+                            },
+                            {
+                              "color": "red",
+                              "value": 0.001
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Sent to ClickHouse"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "ops"
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "red",
+                              "value": null
+                            },
+                            {
+                              "color": "blue",
+                              "value": 1
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Insert time (p99)"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "s"
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "green",
+                              "value": null
+                            },
+                            {
+                              "color": "yellow",
+                              "value": 0.5
+                            },
+                            {
+                              "color": "red",
+                              "value": 30
+                            }
+                          ]
+                        }
                       }
                     ]
                   }
@@ -12520,7 +11760,7 @@
                         "x": 0,
                         "y": 0,
                         "width": 24,
-                        "height": 7,
+                        "height": 5,
                         "element": {
                           "kind": "ElementReference",
                           "name": "panel-1"
@@ -12531,7 +11771,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 7,
+                        "y": 5,
                         "width": 8,
                         "height": 7,
                         "element": {
@@ -12544,7 +11784,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 8,
-                        "y": 7,
+                        "y": 5,
                         "width": 8,
                         "height": 7,
                         "element": {
@@ -12557,7 +11797,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 16,
-                        "y": 7,
+                        "y": 5,
                         "width": 8,
                         "height": 7,
                         "element": {
@@ -12570,7 +11810,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 14,
+                        "y": 12,
                         "width": 8,
                         "height": 7,
                         "element": {
@@ -12583,7 +11823,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 8,
-                        "y": 14,
+                        "y": 12,
                         "width": 8,
                         "height": 7,
                         "element": {
@@ -12596,7 +11836,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 16,
-                        "y": 14,
+                        "y": 12,
                         "width": 8,
                         "height": 7,
                         "element": {
@@ -12609,7 +11849,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 21,
+                        "y": 19,
                         "width": 8,
                         "height": 7,
                         "element": {
@@ -12622,7 +11862,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 8,
-                        "y": 21,
+                        "y": 19,
                         "width": 8,
                         "height": 7,
                         "element": {
@@ -12635,7 +11875,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 16,
-                        "y": 21,
+                        "y": 19,
                         "width": 8,
                         "height": 7,
                         "element": {
