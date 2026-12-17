@@ -179,7 +179,7 @@ jobs:
 
   build-macos:
     name: 🍏 Build and test on macOS
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     needs:
       - build-go
       - build-js
