@@ -77,7 +77,7 @@ func BenchmarkRebuild(b *testing.B) {
 				runtime.ReadMemStats(&endMem)
 
 				networks := c.networks.Load()
-				prefixes := float64(networks.prefixes.Size())
+				prefixes := float64(networks.size)
 				b.ReportMetric(float64(endMem.HeapAlloc-startMem.HeapAlloc)/prefixes, "bytes/prefix")
 				// What the memory_bytes metric reports, to tell how far the
 				// estimation based on the heap profile is.

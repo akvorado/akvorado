@@ -27,7 +27,7 @@ func TestMeasureMemory(t *testing.T) {
 	runtime.GC()
 
 	got := measureMemory()
-	prefixes := c.networks.Load().prefixes.Size()
+	prefixes := c.networks.Load().size
 	// The tree takes around 100 bytes per prefix. The estimation is coarse, only
 	// check it is in the right ballpark and not empty.
 	if got < int64(prefixes)*10 {

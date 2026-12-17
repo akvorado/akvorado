@@ -55,7 +55,8 @@ type Component struct {
 // networkTree is the tree for network attributes (which are interned). No
 // concurrent access allowed.
 type networkTree struct {
-	prefixes *bart.Table[intern.Reference[NetworkAttributes]]
+	prefixes *bart.Frozen[intern.Reference[NetworkAttributes]]
+	size     int
 	pool     *intern.Pool[NetworkAttributes]
 }
 
@@ -86,7 +87,7 @@ func New(r *reporter.Reporter, configuration Configuration, dependencies Depende
 		networkSources: make(map[string][]externalNetworkAttributes),
 	}
 	c.networks.Store(&networkTree{
-		prefixes: &bart.Table[intern.Reference[NetworkAttributes]]{},
+		prefixes: (&bart.Table[intern.Reference[NetworkAttributes]]{}).Freeze(),
 		pool:     intern.NewPool[NetworkAttributes](),
 	})
 	var err error
@@ -297,12 +298,13 @@ func (c *Component) rebuild() {
 		flattened.Insert(helpers.UnmapPrefix(prefix), pool.Put(attributes))
 	}
 
-	c.networks.Store(&networkTree{prefixes: flattened, pool: pool})
+	size := flattened.Size()
+	c.networks.Store(&networkTree{prefixes: flattened.Freeze(), size: size, pool: pool})
 	elapsed := time.Since(start).Seconds()
 	c.metrics.rebuilds.Inc()
 	c.metrics.rebuildTime.Add(elapsed)
 	c.metrics.rebuildLastTime.Set(elapsed)
-	c.metrics.prefixes.Set(float64(flattened.Size()))
+	c.metrics.prefixes.Set(float64(size))
 }
 
 // mergeNetworkAttrs overrides the attributes set in newAttrs into existing.
