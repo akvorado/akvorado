@@ -407,7 +407,6 @@ func (r *rib) RemoveRoute(prefix netip.Prefix, rr rawRoute) (int, bool) {
 func (r *rib) FlushPeer(peer uint32) (int, int) {
 	routesRemoved := 0
 	prefixesRemoved := 0
-	anyEmpty := false
 
 	// Lock all shards in order, then the tree writer lock.
 	for _, rs := range r.shards {
@@ -416,8 +415,9 @@ func (r *rib) FlushPeer(peer uint32) (int, int) {
 	r.treeMu.Lock()
 	tree := r.tree.Load()
 
-	// Iterate through all prefixes and remove peer routes.
-	for _, ref := range tree.All() {
+	// Remove routes inside a transaction
+	tx := tree.Txn()
+	for prefix, ref := range tree.All() {
 		rs := r.shards[ref.idx.shardIdx()]
 		removed, empty := rs.removeRoutes(ref.idx, func(route route) bool {
 			return route.peer == peer
@@ -425,20 +425,12 @@ func (r *rib) FlushPeer(peer uint32) (int, int) {
 		routesRemoved += removed
 		if empty {
 			rs.freePrefixIndex(ref.idx)
+			tx.Delete(prefix)
 			prefixesRemoved++
 		}
-		anyEmpty = anyEmpty || empty
 	}
-
-	if anyEmpty {
-		// Rebuild the tree excluding empty prefixes and publish it.
-		newTree := &bart.Table[prefixRef]{}
-		for prefix, ref := range tree.All() {
-			if _, hasRoutes := r.shards[ref.idx.shardIdx()].routes[makeRouteKey(ref.idx, 0)]; hasRoutes {
-				newTree.Insert(prefix, ref)
-			}
-		}
-		r.tree.Store(newTree)
+	if prefixesRemoved > 0 {
+		r.tree.Store(tx.Commit())
 	}
 
 	r.treeMu.Unlock()
