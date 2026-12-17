@@ -343,12 +343,16 @@ func BenchmarkRIBFlush(b *testing.B) {
 					for p := range peers {
 						prng2[p] = rand.New(rand.NewPCG(uint64(p), uint64(p)))
 					}
+					// Peers share 80% of their prefixes.
+					shared := slices.Collect(randomRealWorldRoutes4(prng1, prng1, routes))
 					for p := range peers {
 						nh = nh.Next()
-						for r := range randomRealWorldRoutes4(prng1, prng2[p], routes) {
-							if prng2[p].IntN(10) == 0 {
-								continue
+						i := 0
+						for r := range randomRealWorldRoutes4(prng2[p], prng2[p], routes) {
+							if prng2[p].IntN(5) != 0 {
+								r.Prefix = shared[i].Prefix
 							}
+							i++
 							pfx := helpers.PrefixTo6(r.Prefix)
 							rib.AddRoute(pfx, rawRoute{
 								peer:    uint32(p),
