@@ -108,9 +108,9 @@ func (c *Component) Start() error {
 		return fmt.Errorf("cannot setup watcher: %w", err)
 	}
 	configs := c.d.Schema.GetCustomDictConfig()
-	dirs := map[string]bool{}
+	dirs := map[string]struct{}{}
 	for _, name := range c.names {
-		dirs[filepath.Dir(configs[name].Source)] = true
+		dirs[filepath.Dir(configs[name].Source)] = struct{}{}
 	}
 	for dir := range dirs {
 		if err := watcher.Add(dir); err != nil {
@@ -121,7 +121,7 @@ func (c *Component) Start() error {
 	c.t.Go(func() error {
 		errLogger := c.r.Sample(reporter.BurstSampler(10*time.Second, 1))
 		defer watcher.Close()
-		pending := map[int]bool{}
+		pending := map[int]struct{}{}
 		timer := time.NewTimer(reloadDelay)
 		timer.Stop()
 		defer timer.Stop()
@@ -145,7 +145,7 @@ func (c *Component) Start() error {
 				matched := false
 				for i, name := range c.names {
 					if filepath.Clean(configs[name].Source) == path {
-						pending[i] = true
+						pending[i] = struct{}{}
 						matched = true
 					}
 				}

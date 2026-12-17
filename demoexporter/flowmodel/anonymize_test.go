@@ -47,13 +47,13 @@ func TestAnonymizePrefix(t *testing.T) {
 
 	t.Run("random", func(t *testing.T) {
 		p := netip.MustParsePrefix("203.0.113.0/24")
-		seen := map[netip.Prefix]bool{}
+		seen := map[netip.Prefix]struct{}{}
 		for range 10 {
 			got, err := AnonymizePrefix(p, target4)
 			if err != nil {
 				t.Fatalf("AnonymizePrefix() error:\n%+v", err)
 			}
-			seen[got] = true
+			seen[got] = struct{}{}
 		}
 		if len(seen) < 2 {
 			t.Fatalf("AnonymizePrefix() always gives %v", seen)

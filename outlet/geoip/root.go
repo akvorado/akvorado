@@ -149,12 +149,12 @@ func (c *Component) Start() error {
 		c.r.Err(err).Msg("cannot setup watcher for GeoIP databases")
 		return fmt.Errorf("cannot setup watcher: %w", err)
 	}
-	dirs := map[string]bool{}
+	dirs := map[string]struct{}{}
 	for _, path := range c.config.GeoDatabase {
-		dirs[filepath.Dir(path)] = true
+		dirs[filepath.Dir(path)] = struct{}{}
 	}
 	for _, path := range c.config.ASNDatabase {
-		dirs[filepath.Dir(path)] = true
+		dirs[filepath.Dir(path)] = struct{}{}
 	}
 	for k := range dirs {
 		if err := watcher.Add(k); err != nil {

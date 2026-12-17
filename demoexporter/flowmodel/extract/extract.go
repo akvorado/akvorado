@@ -81,7 +81,7 @@ func Extract(ctx context.Context, r *reporter.Reporter, conn driver.Conn, c Conf
 		flowmodel.RemotePrefixInfo{Prefix: catchAll4},
 		flowmodel.RemotePrefixInfo{Prefix: catchAll6})
 	localTokens := map[string]int32{}
-	seenLocal := map[netip.Prefix]bool{}
+	seenLocal := map[netip.Prefix]struct{}{}
 	overlaps := func(prefix netip.Prefix) bool {
 		for seen := range seenLocal {
 			if seen.Overlaps(prefix) {
@@ -117,7 +117,7 @@ func Extract(ctx context.Context, r *reporter.Reporter, conn driver.Conn, c Conf
 			failed++
 			continue
 		}
-		seenLocal[anonymized] = true
+		seenLocal[anonymized] = struct{}{}
 		localTokens[agg.prefix] = int32(len(meta.LocalPrefixes))
 		meta.LocalPrefixes = append(meta.LocalPrefixes, flowmodel.LocalPrefixInfo{
 			Prefix:   anonymized,
