@@ -26,7 +26,7 @@ func TestSNMPServer(t *testing.T) {
 	c := NewMock(t, r, config)
 
 	g := &gosnmp.GoSNMP{
-		Target:                  "127.0.0.1",
+		Target:                  "::1",
 		Port:                    uint16(c.snmpPort),
 		Community:               "public",
 		Version:                 gosnmp.Version2c,

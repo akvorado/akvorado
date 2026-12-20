@@ -20,7 +20,7 @@ import (
 )
 
 func TestPoller(t *testing.T) {
-	lo := netip.MustParseAddr("::ffff:127.0.0.1")
+	lo := netip.MustParseAddr("::1")
 	cases := []struct {
 		Description string
 		Config      Configuration
