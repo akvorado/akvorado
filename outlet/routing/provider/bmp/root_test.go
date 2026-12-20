@@ -43,6 +43,29 @@ func TestBMP(t *testing.T) {
 			t.Fatalf("Write() error:\n%+v", err)
 		}
 	}
+	// waitForMetrics polls the metrics until they match the expected ones.
+	// Messages are processed by another goroutine, so we don't know when
+	// this happens.
+	waitForMetrics := func(t *testing.T, r *reporter.Reporter, expected map[string]string, filters ...string) {
+		t.Helper()
+		var diff string
+		matches := 0
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+			diff = helpers.Diff(r.GetMetrics("akvorado_outlet_routing_provider_bmp_", filters...), expected)
+			if diff != "" {
+				matches = 0
+				continue
+			}
+			matches++
+			if matches == 2 {
+				/* We require two matches in a row. */
+				return
+			}
+		}
+		if diff != "" {
+			t.Errorf("Metrics (-got, +want):\n%s", diff)
+		}
+	}
 	dumpRIB := func(t *testing.T, c *Provider) map[netip.Addr][]string {
 		t.Helper()
 		c.mu.RLock()
@@ -94,8 +117,6 @@ func TestBMP(t *testing.T) {
 
 		// Init+EOR
 		send(t, conn, "bmp-init.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -113,13 +134,9 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-buffer_size", "-message_queue")
 
 		send(t, conn, "bmp-terminate.pcap")
-		time.Sleep(30 * time.Millisecond)
-		gotMetrics = r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics = map[string]string{
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "1",
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
@@ -137,9 +154,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 		for i := 0; ; i++ {
 			if _, err := conn.Write([]byte{1}); err != nil {
 				break
@@ -149,36 +164,25 @@ func TestBMP(t *testing.T) {
 			time.Sleep(5 * time.Millisecond)
 		}
 
-		time.Sleep(20 * time.Millisecond)
 		mockClock.Add(2 * time.Hour)
-		for tries := 20; tries >= 0; tries-- {
-			time.Sleep(5 * time.Millisecond)
-			gotMetrics = r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
-			expectedMetrics = map[string]string{
-				`closed_connections_total{exporter="127.0.0.1"}`:                              "1",
-				`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
-				`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
-				`received_messages_total{exporter="127.0.0.1",type="peer-up-notification"}`:   "0",
-				`received_messages_total{exporter="127.0.0.1",type="route-mirroring"}`:        "0",
-				`received_messages_total{exporter="127.0.0.1",type="route-monitoring"}`:       "0",
-				`received_messages_total{exporter="127.0.0.1",type="statistics-report"}`:      "0",
-				`received_messages_total{exporter="127.0.0.1",type="termination"}`:            "1",
-				`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
-				`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
-				`peers{exporter="127.0.0.1"}`:                                                 "0",
-				`routes{exporter="127.0.0.1"}`:                                                "0",
-				`prefixes_added_total{exporter="127.0.0.1"}`:                                  "0",
-				`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
-				`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
-			}
-			if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-				if tries > 0 {
-					continue
-				}
-				t.Errorf("Metrics (-got, +want):\n%s", diff)
-			}
-			break
+		expectedMetrics = map[string]string{
+			`closed_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
+			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
+			`received_messages_total{exporter="127.0.0.1",type="peer-up-notification"}`:   "0",
+			`received_messages_total{exporter="127.0.0.1",type="route-mirroring"}`:        "0",
+			`received_messages_total{exporter="127.0.0.1",type="route-monitoring"}`:       "0",
+			`received_messages_total{exporter="127.0.0.1",type="statistics-report"}`:      "0",
+			`received_messages_total{exporter="127.0.0.1",type="termination"}`:            "1",
+			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
+			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`peers{exporter="127.0.0.1"}`:                                                 "0",
+			`routes{exporter="127.0.0.1"}`:                                                "0",
+			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "0",
+			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
+			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 	})
 
 	for _, length := range []uint32{0, 5, maxBMPMessageSize + 1, 0xffffffff} {
@@ -222,8 +226,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-init.pcap")
 		send(t, conn, "bmp-peers-up.pcap")
 		send(t, conn, "bmp-eor.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -241,9 +243,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 	})
 
 	t.Run("init, peers up, eor, reach NLRI", func(t *testing.T) {
@@ -258,8 +258,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-eor.pcap")
 		send(t, conn, "bmp-reach.pcap")
 		send(t, conn, "bmp-reach-addpath.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -277,9 +275,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "7",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("2001:db8::3"): {
@@ -324,8 +320,6 @@ func TestBMP(t *testing.T) {
 
 		send(t, conn, "bmp-init.pcap")
 		send(t, conn, "bmp-reach.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			// Same metrics as previously, except the AddPath peer.
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
@@ -344,9 +338,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "7",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 	})
 
 	t.Run("init, no peers up, eor, reach NLRI, peers up", func(t *testing.T) {
@@ -360,8 +352,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-reach.pcap")
 		send(t, conn, "bmp-peers-up.pcap")
 		send(t, conn, "bmp-eor.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -379,9 +369,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "7",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 	})
 
 	t.Run("init, peers up, eor, reach NLRI, 1 peer down", func(t *testing.T) {
@@ -396,8 +384,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-eor.pcap")
 		send(t, conn, "bmp-reach.pcap")
 		send(t, conn, "bmp-peer-down.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "1",
@@ -416,9 +402,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "7",
 			`removed_peers_total{exporter="127.0.0.1"}`:                                   "1",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("2001:db8::3"): {
@@ -459,8 +443,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-peers-up.pcap")
 		send(t, conn, "bmp-eor.pcap")
 		send(t, conn, "bmp-reach.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -478,9 +460,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("2001:db8::7"): {
@@ -506,8 +486,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-peers-up.pcap")
 		send(t, conn, "bmp-eor.pcap")
 		send(t, conn, "bmp-reach.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -525,9 +503,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "2",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("2001:db8::3"): {
@@ -566,17 +542,13 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-peers-up.pcap")
 		send(t, conn, "bmp-eor.pcap")
 		send(t, conn, "bmp-reach.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "routes", "prefixes_")
 		expectedMetrics := map[string]string{
 			`routes{exporter="127.0.0.1"}`:                 "3",
 			`prefixes_added_total{exporter="127.0.0.1"}`:   "3",
 			`prefixes_removed_total{exporter="127.0.0.1"}`: "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`: "0",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "routes", "prefixes_")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("2001:db8::7"): {
@@ -604,17 +576,13 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-peers-up.pcap")
 		send(t, conn, "bmp-eor.pcap")
 		send(t, conn, "bmp-reach.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "routes", "prefixes_")
 		expectedMetrics := map[string]string{
 			`routes{exporter="127.0.0.1"}`:                 "2",
 			`prefixes_added_total{exporter="127.0.0.1"}`:   "1",
 			`prefixes_removed_total{exporter="127.0.0.1"}`: "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`: "1",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "routes", "prefixes_")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("2001:db8::7"): {
@@ -641,14 +609,10 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-peers-up.pcap")
 		send(t, conn, "bmp-eor.pcap")
 		send(t, conn, "bmp-reach.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "routes")
 		expectedMetrics := map[string]string{
 			`routes{exporter="127.0.0.1"}`: "0",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "routes")
 	})
 
 	t.Run("accept RD 65017:104 and RT 65017:103", func(t *testing.T) {
@@ -665,17 +629,13 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-peers-up.pcap")
 		send(t, conn, "bmp-eor.pcap")
 		send(t, conn, "bmp-reach.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "routes", "prefixes_")
 		expectedMetrics := map[string]string{
 			`routes{exporter="127.0.0.1"}`:                 "1",
 			`prefixes_added_total{exporter="127.0.0.1"}`:   "1",
 			`prefixes_removed_total{exporter="127.0.0.1"}`: "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`: "0",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "routes", "prefixes_")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("2001:db8::7"): {
@@ -701,17 +661,13 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-peers-up.pcap")
 		send(t, conn, "bmp-eor.pcap")
 		send(t, conn, "bmp-reach.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "routes", "prefixes_")
 		expectedMetrics := map[string]string{
 			`routes{exporter="127.0.0.1"}`:                 "10",
 			`prefixes_added_total{exporter="127.0.0.1"}`:   "8",
 			`prefixes_removed_total{exporter="127.0.0.1"}`: "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`: "2",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "routes", "prefixes_")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("2001:db8::3"): {
@@ -751,8 +707,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-eor.pcap")
 		send(t, conn, "bmp-reach.pcap")
 		send(t, conn, "bmp-unreach.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -770,9 +724,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "8",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "2",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB := map[netip.Addr][]string{}
 		gotRIB := dumpRIB(t, p)
@@ -790,8 +742,6 @@ func TestBMP(t *testing.T) {
 
 		send(t, conn, "bmp-init.pcap")
 		send(t, conn, "bmp-l3vpn.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -809,9 +759,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("192.0.2.9"): {
@@ -833,9 +781,6 @@ func TestBMP(t *testing.T) {
 		conn := dial(t, p)
 
 		send(t, conn, "bmp-locrib.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_",
-			"-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -853,9 +798,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "1",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		// LOC RIB always use ADD-PATH. The pcap is from GoBGP using these paths
 		// inserted into the global RIB (v4Path is a small helper that also adds
@@ -900,14 +843,10 @@ func TestBMP(t *testing.T) {
 
 		send(t, conn, "bmp-init.pcap")
 		send(t, conn, "bmp-l3vpn.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "routes")
 		expectedMetrics := map[string]string{
 			`routes{exporter="127.0.0.1"}`: "2",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "routes")
 	})
 
 	t.Run("init, l3vpn peer, filtering on 65500:110", func(t *testing.T) {
@@ -921,14 +860,10 @@ func TestBMP(t *testing.T) {
 
 		send(t, conn, "bmp-init.pcap")
 		send(t, conn, "bmp-l3vpn.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "routes")
 		expectedMetrics := map[string]string{
 			`routes{exporter="127.0.0.1"}`: "0",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "routes")
 	})
 
 	t.Run("init, l3vpn peer, do not collect AS paths or communities", func(t *testing.T) {
@@ -943,14 +878,10 @@ func TestBMP(t *testing.T) {
 
 		send(t, conn, "bmp-init.pcap")
 		send(t, conn, "bmp-l3vpn.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "routes")
 		expectedMetrics := map[string]string{
 			`routes{exporter="127.0.0.1"}`: "2",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "routes")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("192.0.2.9"): {
@@ -976,14 +907,10 @@ func TestBMP(t *testing.T) {
 
 		send(t, conn, "bmp-init.pcap")
 		send(t, conn, "bmp-l3vpn.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "routes")
 		expectedMetrics := map[string]string{
 			`routes{exporter="127.0.0.1"}`: "2",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "routes")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("192.0.2.9"): {
@@ -1008,8 +935,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-peers-up.pcap")
 		send(t, conn, "bmp-eor.pcap")
 		send(t, conn, "bmp-unreach.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1027,9 +952,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 	})
 
 	t.Run("init, peers up, eor, reach, unreach×2", func(t *testing.T) {
@@ -1049,8 +972,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-reach.pcap")
 		send(t, conn, "bmp-unreach.pcap")
 		send(t, conn, "bmp-unreach.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1068,9 +989,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "9",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "7",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("2001:db8::7"): {
@@ -1097,8 +1016,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-reach.pcap")
 		send(t, conn, "bmp-unreach.pcap")
 		send(t, conn, "bmp-unreach.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1116,9 +1033,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "9",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "7",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 	})
 
 	t.Run("init, peers up, reach, eor", func(t *testing.T) {
@@ -1135,8 +1050,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-peers-up.pcap")
 		send(t, conn, "bmp-reach.pcap")
 		send(t, conn, "bmp-eor.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1154,9 +1067,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "7",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("2001:db8::3"): {
@@ -1202,8 +1113,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-init.pcap")
 		send(t, conn, "bmp-l3vpn.pcap")
 		conn.Close()
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1221,9 +1130,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("192.0.2.9"): {
@@ -1237,8 +1144,6 @@ func TestBMP(t *testing.T) {
 		}
 
 		mockClock.Add(2 * time.Hour)
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics = r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics = map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1257,9 +1162,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 			`removed_peers_total{exporter="127.0.0.1"}`:                                   "1",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB = map[netip.Addr][]string{}
 		gotRIB = dumpRIB(t, p)
@@ -1278,8 +1181,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-init.pcap")
 		send(t, conn, "bmp-l3vpn.pcap")
 		send(t, conn, "bmp-reach-unknown-family.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		ignoredMetric := `ignored_updates_total{error="afi-safi",exporter="127.0.0.1"}`
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
@@ -1299,9 +1200,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 			ignoredMetric: "1",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("192.0.2.9"): {
@@ -1325,8 +1224,6 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-init.pcap")
 		send(t, conn, "bmp-l3vpn.pcap")
 		send(t, conn, "bmp-reach-vpls.pcap")
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1345,9 +1242,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 			`ignored_nlri_total{exporter="127.0.0.1",type="l2vpn-vpls"}`:                  "1",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 	})
 
 	t.Run("init, l3vpn peer, init, l3vpn peer, connection down, terminate", func(t *testing.T) {
@@ -1365,18 +1260,10 @@ func TestBMP(t *testing.T) {
 		conn2 := dial(t, p)
 		send(t, conn2, "bmp-init.pcap")
 		send(t, conn2, "bmp-l3vpn.pcap")
-		for tries := 200; ; tries-- {
-			gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "prefixes_updated_total")
-			if gotMetrics[`prefixes_updated_total{exporter="127.0.0.1"}`] == "2" {
-				break
-			} else if tries == 0 {
-				t.Fatal("routes from second connection were not processed in time")
-			}
-			time.Sleep(5 * time.Millisecond)
-		}
+		waitForMetrics(t, r, map[string]string{
+			`prefixes_updated_total{exporter="127.0.0.1"}`: "2",
+		}, "prefixes_updated_total")
 		conn1.Close()
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "2",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1394,9 +1281,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "2",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("192.0.2.9"): {
@@ -1412,8 +1297,6 @@ func TestBMP(t *testing.T) {
 		}
 
 		mockClock.Add(2 * time.Hour)
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics = r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics = map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "2",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1432,9 +1315,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "2",
 			`removed_peers_total{exporter="127.0.0.1"}`:                                   "1",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB = map[netip.Addr][]string{
 			netip.MustParseAddr("192.0.2.9"): {
@@ -1448,8 +1329,6 @@ func TestBMP(t *testing.T) {
 		}
 
 		send(t, conn2, "bmp-terminate.pcap")
-		time.Sleep(30 * time.Millisecond)
-		gotMetrics = r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics = map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "2",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1468,17 +1347,13 @@ func TestBMP(t *testing.T) {
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "2",
 			`removed_peers_total{exporter="127.0.0.1"}`:                                   "1",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 		gotRIB = dumpRIB(t, p)
 		if diff := helpers.Diff(gotRIB, expectedRIB); diff != "" {
 			t.Errorf("RIB (-got, +want):\n%s", diff)
 		}
 
 		mockClock.Add(2 * time.Hour)
-		time.Sleep(20 * time.Millisecond)
-		gotMetrics = r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "-locked_duration", "-buffer_size", "-message_queue")
 		expectedMetrics = map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "2",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1497,9 +1372,7 @@ func TestBMP(t *testing.T) {
 			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "2",
 			`removed_peers_total{exporter="127.0.0.1"}`:                                   "2",
 		}
-		if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-			t.Errorf("Metrics (-got, +want):\n%s", diff)
-		}
+		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 		expectedRIB = map[netip.Addr][]string{}
 		gotRIB = dumpRIB(t, p)
 		if diff := helpers.Diff(gotRIB, expectedRIB); diff != "" {
@@ -1518,7 +1391,12 @@ func TestBMP(t *testing.T) {
 		send(t, conn, "bmp-peers-up.pcap")
 		send(t, conn, "bmp-reach.pcap")
 		send(t, conn, "bmp-eor.pcap")
-		time.Sleep(20 * time.Millisecond)
+		waitForMetrics(t, r, map[string]string{
+			`routes{exporter="127.0.0.1"}`:                 "17",
+			`prefixes_added_total{exporter="127.0.0.1"}`:   "10",
+			`prefixes_removed_total{exporter="127.0.0.1"}`: "0",
+			`prefixes_updated_total{exporter="127.0.0.1"}`: "7",
+		}, "routes", "prefixes_")
 
 		lookup, _ := p.Lookup(t.Context(),
 			netip.MustParseAddr("2001:db8:1::10"),
@@ -1596,6 +1474,19 @@ func TestBMP(t *testing.T) {
 	})
 
 	t.Run("check buffer size", func(t *testing.T) {
+		getBufferSize := func(t *testing.T, r *reporter.Reporter) float64 {
+			t.Helper()
+			for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+				gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "buffer_size")
+				if bufferSize, ok := gotMetrics[`buffer_size_bytes{exporter="127.0.0.1"}`]; ok {
+					result, _ := strconv.ParseFloat(bufferSize, 32)
+					return result
+				}
+			}
+			t.Fatal("buffer size metric not found")
+			return 0
+		}
+
 		// Without
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration().(Configuration)
@@ -1604,10 +1495,7 @@ func TestBMP(t *testing.T) {
 		conn := dial(t, p)
 
 		send(t, conn, "bmp-init.pcap")
-		time.Sleep(10 * time.Millisecond)
-		gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "buffer_size")
-		bufferSize := gotMetrics[`buffer_size_bytes{exporter="127.0.0.1"}`]
-		bufferSize1, _ := strconv.ParseFloat(bufferSize, 32)
+		bufferSize1 := getBufferSize(t, r)
 
 		// With
 		r = reporter.NewMock(t)
@@ -1618,10 +1506,7 @@ func TestBMP(t *testing.T) {
 		conn = dial(t, p)
 
 		send(t, conn, "bmp-init.pcap")
-		time.Sleep(10 * time.Millisecond)
-		gotMetrics = r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "buffer_size")
-		bufferSize = gotMetrics[`buffer_size_bytes{exporter="127.0.0.1"}`]
-		bufferSize2, _ := strconv.ParseFloat(bufferSize, 32)
+		bufferSize2 := getBufferSize(t, r)
 
 		if bufferSize2 < bufferSize1 {
 			t.Fatalf("Buffer size was unchanged (%f <= %f)", bufferSize1, bufferSize2)
