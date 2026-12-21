@@ -91,6 +91,16 @@ func (nd *Decoder) decodeNFv9IPFIX(version uint16, obsDomainID uint32, flowSets 
 					samplingSize                uint32
 					samplingPopulation          uint32
 				)
+				if version == 10 {
+					// IOS XE uses the sampler ID as a scope. Ignore selectorId: IOS XR
+					// uses it as a scope, but its flows have no selector ID.
+					for _, field := range record.ScopesValues {
+						v, ok := field.Value.([]byte)
+						if ok && !field.PenProvided && field.Type == netflow.IPFIX_FIELD_samplerId {
+							samplerID = decodeUNumber(v)
+						}
+					}
+				}
 				for _, field := range record.OptionsValues {
 					v, ok := field.Value.([]byte)
 					if !ok || field.PenProvided {

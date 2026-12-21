@@ -39,6 +39,7 @@ cluster member once all the outlets run the new version:
   `::/0`. Static provider behavior is unchanged.
 - ✨ *docker*: add Grafana dashboards for Akvorado, Kafka, ClickHouse, the host,
   and the containers
+- 🩹 *outlet*: fix sampling rate for Cisco IOS XE
 - 🩹 *console*: fix filtering of large communities
 
 ## 2026.12.0 - 2026-12-02
