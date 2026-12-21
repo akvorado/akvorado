@@ -148,6 +148,10 @@ func (t *templatesAndOptions) hasDataTemplate(version uint16, obsDomainID uint32
 // is marked as ambiguous for good. Otherwise, the most recent rate wins. The
 // sampling rate lock should be held.
 func (t *templatesAndOptions) setFallbackSamplingRate(version uint16, samplerID uint64, samplingRate uint32, hasData bool) {
+	if samplerID == 0 {
+		// Also used for flows without a sampler ID.
+		return
+	}
 	if t.fallbackSamplingRates == nil {
 		t.fallbackSamplingRates = make(map[fallbackSamplingRateKey]uint32)
 	}

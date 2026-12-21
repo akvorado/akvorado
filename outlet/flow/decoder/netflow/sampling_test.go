@@ -204,6 +204,7 @@ func TestGetSamplingRateAcrossObservationDomains(t *testing.T) {
 func TestGetSamplingRateAfterRestore(t *testing.T) {
 	_, nfdecoder, _, _, _ := setup(t, false)
 	applySamplingEvents(t, nfdecoder.(*Decoder).collection.Get("::ffff:127.0.0.1"), []samplingEvent{
+		{obsDomainID: 6, samplerID: 0, rate: 500},
 		{obsDomainID: 6, samplerID: 1, rate: 1000},
 		{obsDomainID: 7, dataTemplate: true},
 		{obsDomainID: 7, samplerID: 2, rate: 10},
@@ -218,8 +219,8 @@ func TestGetSamplingRateAfterRestore(t *testing.T) {
 		t.Fatalf("Unmarshal() error:\n%+v", err)
 	}
 	tao := restored.(*Decoder).collection.Get("::ffff:127.0.0.1")
-	got := []uint32{tao.GetSamplingRate(9, 256, 1), tao.GetSamplingRate(9, 256, 2), tao.GetSamplingRate(9, 7, 2)}
-	if diff := helpers.Diff(got, []uint32{1000, 0, 10}); diff != "" {
+	got := []uint32{tao.GetSamplingRate(9, 256, 0), tao.GetSamplingRate(9, 256, 1), tao.GetSamplingRate(9, 256, 2), tao.GetSamplingRate(9, 7, 2)}
+	if diff := helpers.Diff(got, []uint32{0, 1000, 0, 10}); diff != "" {
 		t.Fatalf("GetSamplingRate() after restore (-got, +want):\n%s", diff)
 	}
 }
