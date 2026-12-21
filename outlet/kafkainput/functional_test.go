@@ -5,6 +5,7 @@ package kafkainput
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/twmb/franz-go/pkg/kerr"
 	"github.com/twmb/franz-go/pkg/kfake"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"github.com/twmb/franz-go/pkg/kmsg"
@@ -180,6 +182,29 @@ func TestStartSeveralWorkers(t *testing.T) {
 	}
 	if diff := helpers.Diff(got, expected); diff != "" {
 		t.Errorf("Metrics (-got, +want):\n%s", diff)
+	}
+}
+
+func TestFetchError(t *testing.T) {
+	r := reporter.NewMock(t)
+	c, err := New(r, DefaultConfiguration(), Dependencies{Daemon: daemon.NewMock(t)})
+	if err != nil {
+		t.Fatalf("New() error:\n%+v", err)
+	}
+	consumer := c.(*realComponent).newConsumer(0, func(context.Context, []byte) error { return nil })
+	fetches := kgo.Fetches{{
+		Topics: []kgo.FetchTopic{{
+			Topic: "flows",
+			Partitions: []kgo.FetchPartition{{
+				Err:     kerr.TopicAuthorizationFailed,
+				Records: []*kgo.Record{{Value: []byte("hello")}},
+			}},
+		}},
+	}}
+	// The error should not be ErrStopProcessing, as workers ignore it
+	err = consumer.ProcessFetches(t.Context(), nil, fetches)
+	if !errors.Is(err, kerr.TopicAuthorizationFailed) || errors.Is(err, ErrStopProcessing) {
+		t.Fatalf("ProcessFetches() error:\n%+v", err)
 	}
 }
 

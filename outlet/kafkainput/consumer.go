@@ -6,6 +6,7 @@ package kafkainput
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 
 	"github.com/rs/zerolog"
@@ -72,7 +73,7 @@ func (c *Consumer) ProcessFetches(ctx context.Context, client *kgo.Client, fetch
 				Msg("fetch error")
 		}
 		// Assume the error is fatal. The data is uncommitted, so it should be OK.
-		return ErrStopProcessing
+		return fmt.Errorf("fetch error: %w", errs[0].Err)
 	}
 
 	messagesReceived := c.metrics.messagesReceived.WithLabelValues(worker)
