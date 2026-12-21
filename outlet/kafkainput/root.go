@@ -133,6 +133,12 @@ func (c *realComponent) Start() error {
 	defer c.kadmClientMu.Unlock()
 	c.kadmClient = kadmClient
 
+	// At least one goroutine.
+	c.t.Go(func() error {
+		<-c.t.Dying()
+		return nil
+	})
+
 	return nil
 }
 
