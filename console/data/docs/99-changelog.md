@@ -40,6 +40,7 @@ cluster member once all the outlets run the new version:
 - ✨ *docker*: add Grafana dashboards for Akvorado, Kafka, ClickHouse, the host,
   and the containers
 - 🩹 *outlet*: fix sampling rate for Cisco IOS XE
+- 🩹 *outlet*: do not fail on a missing GeoIP directory when databases are optional
 - 🩹 *console*: fix filtering of large communities
 
 ## 2026.12.0 - 2026-12-02

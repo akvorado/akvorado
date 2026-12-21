@@ -9,6 +9,7 @@ package geoip
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -158,6 +159,10 @@ func (c *Component) Start() error {
 	}
 	for k := range dirs {
 		if err := watcher.Add(k); err != nil {
+			if c.config.Optional && errors.Is(err, fs.ErrNotExist) {
+				c.r.Warn().Str("directory", k).Msg("database directory does not exist, not watching it")
+				continue
+			}
 			c.r.Err(err).Msg("cannot watch database directory")
 			return fmt.Errorf("cannot watch database directory: %w", err)
 		}

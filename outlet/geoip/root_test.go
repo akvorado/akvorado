@@ -149,6 +149,28 @@ func TestStartDatabaseOptional(t *testing.T) {
 	})
 }
 
+func TestStartDatabaseOptionalMissingDirectory(t *testing.T) {
+	dir := t.TempDir()
+	config := DefaultConfiguration()
+	countryFile := filepath.Join(dir, "country.mmdb")
+	config.GeoDatabase = []string{countryFile}
+	config.ASNDatabase = []string{filepath.Join(dir, "missing", "asn.mmdb")}
+	config.Optional = true
+
+	r := reporter.NewMock(t)
+	c, err := New(r, config, Dependencies{Daemon: daemon.NewMock(t)})
+	if err != nil {
+		t.Fatalf("New() error:\n%+v", err)
+	}
+	helpers.StartStop(t, c)
+
+	// The existing directory is still watched
+	copyFile(t, filepath.Join("testdata", "GeoLite2-Country-Test.mmdb"), countryFile)
+	waitForMetrics(t, r, map[string]string{
+		`refresh_total{database="geo"}`: "1",
+	})
+}
+
 func TestStartWithMissingDatabase(t *testing.T) {
 	geoConfiguration := DefaultConfiguration()
 	geoConfiguration.GeoDatabase = []string{"/i/do/not/exist"}
