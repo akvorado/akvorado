@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"encoding/binary"
 	"net/netip"
-	"slices"
 
 	"akvorado/common/constants"
 	"akvorado/common/helpers"
@@ -92,15 +91,17 @@ func (nd *Decoder) decodeNFv9IPFIX(version uint16, obsDomainID uint32, flowSets 
 					samplingSize                uint32
 					samplingPopulation          uint32
 				)
-				fields := record.OptionsValues
 				if version == 10 {
-					// In IPFIX, scope fields are information elements. The
-					// selector ID is the scope of the PSAMP selector
-					// report (RFC 5476, section 6.5.2). In NetFlow
-					// v9, scope fields use a different set of types.
-					fields = slices.Concat(record.ScopesValues, record.OptionsValues)
+					// IOS XE uses the sampler ID as a scope. Ignore selectorId: IOS XR
+					// uses it as a scope, but its flows have no selector ID.
+					for _, field := range record.ScopesValues {
+						v, ok := field.Value.([]byte)
+						if ok && !field.PenProvided && field.Type == netflow.IPFIX_FIELD_samplerId {
+							samplerID = decodeUNumber(v)
+						}
+					}
 				}
-				for _, field := range fields {
+				for _, field := range record.OptionsValues {
 					v, ok := field.Value.([]byte)
 					if !ok || field.PenProvided {
 						continue
