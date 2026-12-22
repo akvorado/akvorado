@@ -28,7 +28,6 @@ func TestKafka(t *testing.T) {
 	config := DefaultConfiguration()
 	config.QueueSize = 1
 	c, mock := NewMock(t, r, config)
-	defer mock.Close()
 
 	// Inject an error on third message.
 	var count atomic.Uint32
@@ -140,7 +139,6 @@ func TestLoadBalancingAlgorithm(t *testing.T) {
 			config.Topic = topic
 			config.LoadBalance = algo
 			c, mock := NewMock(t, r, config)
-			defer mock.Close()
 
 			total := 500
 

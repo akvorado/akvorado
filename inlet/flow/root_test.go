@@ -47,7 +47,6 @@ func TestFlow(t *testing.T) {
 	config.Inputs = inputs
 
 	producer, cluster := kafka.NewMock(t, r, kafka.DefaultConfiguration())
-	defer cluster.Close()
 
 	// Use the new helper to intercept messages
 	var mu sync.Mutex
