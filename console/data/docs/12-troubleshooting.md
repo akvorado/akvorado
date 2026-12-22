@@ -254,6 +254,14 @@ pushing messages. In “consumers”, you should have `akvorado-outlet`, with at
 least one member. The consumer lag should be stable (and low). This is the
 number of messages that the *outlet* has not yet processed.
 
+Each *outlet* worker is a member of the `akvorado-outlet` consumer group. When
+the *outlet* adds or removes a worker, Kafka rebalances the group and moves
+partitions between the members of all the *outlets*. If the number of members
+changes often while the number of workers goes up and down, the *outlet* scales
+too often. If workers lose partitions, Kafka removed a worker that was too slow
+to answer a rebalance, and this starts another rebalance. Both point to an
+overloaded *outlet*: see the [scaling guide](14-scaling.md#outlet).
+
 <!-- grafana
 panels:
   - title: Brokers and consumers
@@ -310,6 +318,27 @@ panels:
         legend: workers
       - expr: max(akvorado_outlet_kafkainput_max_workers)
         legend: maximum
+  - title: Outlet worker changes
+    description: >-
+      Workers added or removed by the outlet. Each change rebalances the
+      consumer group.
+    unit: short
+    queries:
+      - expr: sum(increase(akvorado_outlet_kafkainput_worker_increase_total[$__rate_interval]))
+        legend: added
+      - expr: sum(increase(akvorado_outlet_kafkainput_worker_decrease_total[$__rate_interval]))
+        legend: removed
+  - title: Partitions moved by rebalances
+    description: >-
+      Partitions revoked from outlet workers during a rebalance, and partitions
+      lost by workers removed from the consumer group. Lost partitions mean a
+      worker was too slow to answer a rebalance.
+    unit: short
+    queries:
+      - expr: sum(increase(akvorado_outlet_kafkainput_partitions_revoked_total[$__rate_interval]))
+        legend: revoked
+      - expr: sum(increase(akvorado_outlet_kafkainput_partitions_lost_total[$__rate_interval]))
+        legend: lost
 -->
 
 ## Outlet

@@ -467,6 +467,16 @@ func TestWorkerScaling(t *testing.T) {
 	if diff != "" {
 		t.Fatalf("Metrics (-got, +want):\n%s", diff)
 	}
+
+	// The stopped worker gives back its partitions. The exact count depends on
+	// the assignments.
+	gotMetrics = r.GetMetrics("akvorado_outlet_kafkainput_", "partitions_")
+	if revoked := gotMetrics["partitions_revoked_total"]; revoked == "" || revoked == "0" {
+		t.Errorf("Metrics: partitions_revoked_total should not be %q", revoked)
+	}
+	if diff := helpers.Diff(gotMetrics["partitions_lost_total"], "0"); diff != "" {
+		t.Errorf("Metrics: partitions_lost_total (-got, +want):\n%s", diff)
+	}
 }
 
 func TestKafkaLagMetric(t *testing.T) {

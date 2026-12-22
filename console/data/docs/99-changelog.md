@@ -42,6 +42,7 @@ cluster member once all the outlets run the new version:
 - 🩹 *outlet*: fix sampling rate for Cisco IOS XE
 - 🩹 *outlet*: do not fail on a missing GeoIP directory when databases are optional
 - 🩹 *console*: fix filtering of large communities
+- 🌱 *outlet*: add metrics for Kafka partitions revoked and lost during rebalances
 
 ## 2026.12.0 - 2026-12-02
 

@@ -476,6 +476,180 @@
         "kind": "Panel",
         "spec": {
           "id": 15,
+          "title": "Outlet worker changes",
+          "description": "Workers added or removed by the outlet. Each change rebalances the consumer group.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "sum(increase(akvorado_outlet_kafkainput_worker_increase_total[$__rate_interval]))",
+                        "legendFormat": "added"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "sum(increase(akvorado_outlet_kafkainput_worker_decrease_total[$__rate_interval]))",
+                        "legendFormat": "removed"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-16": {
+        "kind": "Panel",
+        "spec": {
+          "id": 16,
+          "title": "Partitions moved by rebalances",
+          "description": "Partitions revoked from outlet workers during a rebalance, and partitions lost by workers removed from the consumer group. Lost partitions mean a worker was too slow to answer a rebalance.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "sum(increase(akvorado_outlet_kafkainput_partitions_revoked_total[$__rate_interval]))",
+                        "legendFormat": "revoked"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "sum(increase(akvorado_outlet_kafkainput_partitions_lost_total[$__rate_interval]))",
+                        "legendFormat": "lost"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-17": {
+        "kind": "Panel",
+        "spec": {
+          "id": 17,
           "title": "Flow pipeline",
           "description": "The outlet reads raw flows from Kafka, decodes them into flows, enriches them, then forwards them. If raw flows come in but no flows are received, decoding fails. If flows are received but not forwarded, enrichment fails.",
           "links": [],
@@ -578,10 +752,10 @@
           }
         }
       },
-      "panel-16": {
+      "panel-18": {
         "kind": "Panel",
         "spec": {
-          "id": 16,
+          "id": 18,
           "title": "Decoding errors",
           "description": "Errors while decoding flows. With NetFlow, a few are normal until the exporter sends its templates.",
           "links": [],
@@ -708,10 +882,10 @@
           }
         }
       },
-      "panel-17": {
+      "panel-19": {
         "kind": "Panel",
         "spec": {
-          "id": 17,
+          "id": 19,
           "title": "NetFlow records",
           "description": "If you only see options records and no data records, the exporter is not exporting flows. Check that the flow monitor is attached to interfaces with traffic.",
           "links": [],
@@ -759,185 +933,6 @@
                     "mean",
                     "max"
                   ]
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "ops",
-                  "min": 0,
-                  "custom": {
-                    "lineWidth": 1,
-                    "fillOpacity": 10,
-                    "showPoints": "never"
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-18": {
-        "kind": "Panel",
-        "spec": {
-          "id": 18,
-          "title": "Enrichment errors",
-          "description": "Flows the outlet dropped. \"metadata missing\" points to SNMP or gNMI. \"sampling rate missing\" is normal at start only. \"input and output interfaces missing\" has to be fixed on the exporter.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "expr": "sum by (error) (rate(akvorado_outlet_core_flows_errors_total[$__rate_interval]))",
-                        "legendFormat": "{{error}}"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "sortBy": "Max",
-                  "sortDesc": true,
-                  "calcs": [
-                    "mean",
-                    "max"
-                  ]
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "ops",
-                  "min": 0,
-                  "custom": {
-                    "lineWidth": 1,
-                    "fillOpacity": 10,
-                    "showPoints": "never"
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-19": {
-        "kind": "Panel",
-        "spec": {
-          "id": 19,
-          "title": "Metadata requests",
-          "description": "Requests for the names of exporters and interfaces. Errors mean that an exporter does not answer, for example because the SNMP community is wrong.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "expr": "sum(rate(akvorado_outlet_metadata_provider_requests_total[$__rate_interval]))",
-                        "legendFormat": "requests"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                },
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "expr": "sum(rate(akvorado_outlet_metadata_provider_errors_total[$__rate_interval]))",
-                        "legendFormat": "errors"
-                      }
-                    },
-                    "refId": "B",
-                    "hidden": false
-                  }
-                },
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "expr": "sum(rate(akvorado_outlet_metadata_provider_skips_total[$__rate_interval]))",
-                        "legendFormat": "no answer"
-                      }
-                    },
-                    "refId": "C",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "calcs": []
                 },
                 "tooltip": {
                   "mode": "multi",
@@ -1062,6 +1057,185 @@
         "kind": "Panel",
         "spec": {
           "id": 20,
+          "title": "Enrichment errors",
+          "description": "Flows the outlet dropped. \"metadata missing\" points to SNMP or gNMI. \"sampling rate missing\" is normal at start only. \"input and output interfaces missing\" has to be fixed on the exporter.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "sum by (error) (rate(akvorado_outlet_core_flows_errors_total[$__rate_interval]))",
+                        "legendFormat": "{{error}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "sortBy": "Max",
+                  "sortDesc": true,
+                  "calcs": [
+                    "mean",
+                    "max"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "ops",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-21": {
+        "kind": "Panel",
+        "spec": {
+          "id": 21,
+          "title": "Metadata requests",
+          "description": "Requests for the names of exporters and interfaces. Errors mean that an exporter does not answer, for example because the SNMP community is wrong.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "sum(rate(akvorado_outlet_metadata_provider_requests_total[$__rate_interval]))",
+                        "legendFormat": "requests"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "sum(rate(akvorado_outlet_metadata_provider_errors_total[$__rate_interval]))",
+                        "legendFormat": "errors"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "sum(rate(akvorado_outlet_metadata_provider_skips_total[$__rate_interval]))",
+                        "legendFormat": "no answer"
+                      }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "ops",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-22": {
+        "kind": "Panel",
+        "spec": {
+          "id": 22,
           "title": "SNMP errors by exporter",
           "description": "Failed SNMP requests for each exporter.",
           "links": [],
@@ -1131,10 +1305,10 @@
           }
         }
       },
-      "panel-21": {
+      "panel-23": {
         "kind": "Panel",
         "spec": {
-          "id": 21,
+          "id": 23,
           "title": "Flows sent to ClickHouse",
           "description": "Flows the outlet inserts into ClickHouse.",
           "links": [],
@@ -1199,10 +1373,10 @@
           }
         }
       },
-      "panel-22": {
+      "panel-24": {
         "kind": "Panel",
         "spec": {
-          "id": 22,
+          "id": 24,
           "title": "Insert errors",
           "description": "Errors while inserting into ClickHouse. There should be none.",
           "links": [],
@@ -1272,10 +1446,10 @@
           }
         }
       },
-      "panel-23": {
+      "panel-25": {
         "kind": "Panel",
         "spec": {
-          "id": 23,
+          "id": 25,
           "title": "Insert time",
           "description": "Time to insert one batch of flows. A high value means ClickHouse is too slow.",
           "links": [],
@@ -1359,10 +1533,10 @@
           }
         }
       },
-      "panel-24": {
+      "panel-26": {
         "kind": "Panel",
         "spec": {
-          "id": 24,
+          "id": 26,
           "title": "Inserted rows",
           "description": "Rows inserted into all tables, aggregated ones included. At zero, ClickHouse receives nothing.",
           "links": [],
@@ -1427,10 +1601,10 @@
           }
         }
       },
-      "panel-25": {
+      "panel-27": {
         "kind": "Panel",
         "spec": {
-          "id": 25,
+          "id": 27,
           "title": "Delayed inserts",
           "description": "ClickHouse slows down inserts when it has too many parts to merge. Anything above zero means it is behind.",
           "links": [],
@@ -1495,10 +1669,10 @@
           }
         }
       },
-      "panel-26": {
+      "panel-28": {
         "kind": "Panel",
         "spec": {
-          "id": 26,
+          "id": 28,
           "title": "Failed queries",
           "description": "Queries that fail in ClickHouse. Failed inserts come from the outlet, failed selects mostly from the console.",
           "links": [],
@@ -2352,6 +2526,32 @@
                           "name": "panel-14"
                         }
                       }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 14,
+                        "width": 8,
+                        "height": 7,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-15"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 8,
+                        "y": 14,
+                        "width": 8,
+                        "height": 7,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-16"
+                        }
+                      }
                     }
                   ]
                 }
@@ -2376,7 +2576,7 @@
                         "height": 7,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-15"
+                          "name": "panel-17"
                         }
                       }
                     },
@@ -2385,32 +2585,6 @@
                       "spec": {
                         "x": 8,
                         "y": 0,
-                        "width": 8,
-                        "height": 7,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-16"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 16,
-                        "y": 0,
-                        "width": 8,
-                        "height": 7,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-17"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 0,
-                        "y": 7,
                         "width": 8,
                         "height": 7,
                         "element": {
@@ -2422,8 +2596,8 @@
                     {
                       "kind": "GridLayoutItem",
                       "spec": {
-                        "x": 8,
-                        "y": 7,
+                        "x": 16,
+                        "y": 0,
                         "width": 8,
                         "height": 7,
                         "element": {
@@ -2435,7 +2609,7 @@
                     {
                       "kind": "GridLayoutItem",
                       "spec": {
-                        "x": 16,
+                        "x": 0,
                         "y": 7,
                         "width": 8,
                         "height": 7,
@@ -2448,13 +2622,39 @@
                     {
                       "kind": "GridLayoutItem",
                       "spec": {
+                        "x": 8,
+                        "y": 7,
+                        "width": 8,
+                        "height": 7,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-21"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 16,
+                        "y": 7,
+                        "width": 8,
+                        "height": 7,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-22"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
                         "x": 0,
                         "y": 14,
                         "width": 8,
                         "height": 7,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-21"
+                          "name": "panel-23"
                         }
                       }
                     },
@@ -2467,7 +2667,7 @@
                         "height": 7,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-22"
+                          "name": "panel-24"
                         }
                       }
                     },
@@ -2480,7 +2680,7 @@
                         "height": 7,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-23"
+                          "name": "panel-25"
                         }
                       }
                     }
@@ -2507,7 +2707,7 @@
                         "height": 7,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-24"
+                          "name": "panel-26"
                         }
                       }
                     },
@@ -2520,7 +2720,7 @@
                         "height": 7,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-25"
+                          "name": "panel-27"
                         }
                       }
                     },
@@ -2533,7 +2733,7 @@
                         "height": 7,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-26"
+                          "name": "panel-28"
                         }
                       }
                     }

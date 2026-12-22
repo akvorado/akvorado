@@ -22,6 +22,8 @@ type metrics struct {
 	minWorkers       reporter.GaugeFunc
 	workerIncrease   reporter.Counter
 	workerDecrease   reporter.Counter
+	revoked          reporter.Counter
+	lost             reporter.Counter
 	consumerLag      reporter.GaugeFunc
 }
 
@@ -94,7 +96,19 @@ func (c *realComponent) initMetrics() {
 	c.metrics.workerDecrease = c.r.Counter(
 		reporter.CounterOpts{
 			Name: "worker_decrease_total",
-			Help: "Number of times a new worker was stopped.",
+			Help: "Number of times a worker was stopped.",
+		},
+	)
+	c.metrics.revoked = c.r.Counter(
+		reporter.CounterOpts{
+			Name: "partitions_revoked_total",
+			Help: "Number of partitions revoked from a worker by a rebalance.",
+		},
+	)
+	c.metrics.lost = c.r.Counter(
+		reporter.CounterOpts{
+			Name: "partitions_lost_total",
+			Help: "Number of partitions lost by a worker removed from the consumer group.",
 		},
 	)
 	c.metrics.consumerLag = c.r.GaugeFunc(

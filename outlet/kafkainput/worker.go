@@ -138,8 +138,23 @@ func (c *realComponent) stopOneWorker() {
 }
 
 // onPartitionsRevoked is called when partitions are revoked. We need to commit.
-func (c *realComponent) onPartitionsRevoked(ctx context.Context, client *kgo.Client, _ map[string][]int32) {
+func (c *realComponent) onPartitionsRevoked(ctx context.Context, client *kgo.Client, revoked map[string][]int32) {
+	c.metrics.revoked.Add(float64(countPartitions(revoked)))
 	if err := client.CommitMarkedOffsets(ctx); err != nil {
 		c.r.Err(err).Msg("cannot commit marked offsets on partition revoked")
 	}
+}
+
+// onPartitionsLost is called when the worker is removed from the group, for
+// example when it does not rejoin a rebalance in time. Commits would fail.
+func (c *realComponent) onPartitionsLost(_ context.Context, _ *kgo.Client, lost map[string][]int32) {
+	c.metrics.lost.Add(float64(countPartitions(lost)))
+}
+
+func countPartitions(partitions map[string][]int32) int {
+	count := 0
+	for _, p := range partitions {
+		count += len(p)
+	}
+	return count
 }

@@ -81,6 +81,7 @@ func New(r *reporter.Reporter, configuration Configuration, dependencies Depende
 		kgo.AutoCommitMarks(),
 		kgo.AutoCommitInterval(time.Second),
 		kgo.OnPartitionsRevoked(c.onPartitionsRevoked),
+		kgo.OnPartitionsLost(c.onPartitionsLost),
 		kgo.BlockRebalanceOnPoll(),
 	)
 

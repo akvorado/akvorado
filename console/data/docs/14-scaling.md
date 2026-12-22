@@ -102,6 +102,10 @@ Moreover, there cannot be more workers than the number of partitions for the
 topic. This part is configurable on the orchestrator
 (`kafka`→`topic-configuration`→`num-partitions`).
 
+Each time the outlet adds or removes a worker, Kafka rebalances the consumer
+group. The [troubleshooting guide](12-troubleshooting.md#kafka) shows how to
+check how often this happens.
+
 BMP is a one-way protocol, and the sender may declare the receiver station
 “stuck” if it does not accept more data. To handle this, BMP messages are
 internally buffered in a queue between the TCP reader and the message processor.
