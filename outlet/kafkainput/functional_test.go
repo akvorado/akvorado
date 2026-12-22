@@ -308,7 +308,7 @@ func TestWorkerStop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewCluster() error: %v", err)
 	}
-	defer cluster.Close()
+	t.Cleanup(cluster.Close)
 
 	// Start the component
 	configuration := DefaultConfiguration()
@@ -347,7 +347,7 @@ func TestWorkerStop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewClient() error:\n%+v", err)
 	}
-	defer producer.Close()
+	t.Cleanup(producer.Close)
 	produceCtx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	go func() {
@@ -427,7 +427,7 @@ func TestWorkerScaling(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewCluster() error: %v", err)
 	}
-	defer cluster.Close()
+	t.Cleanup(cluster.Close)
 
 	// Create a producer client
 	producerConfiguration := kafka.DefaultConfiguration()
@@ -441,7 +441,7 @@ func TestWorkerScaling(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewClient() error:\n%+v", err)
 	}
-	defer producer.Close()
+	t.Cleanup(producer.Close)
 
 	// Start the component
 	configuration := DefaultConfiguration()
@@ -579,7 +579,7 @@ func TestKafkaLagMetric(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewCluster() error: %v", err)
 	}
-	defer cluster.Close()
+	t.Cleanup(cluster.Close)
 
 	fetchFault := cluster.Fault(kfake.Fault{
 		Keys:    []kmsg.Key{kmsg.Fetch},
@@ -599,7 +599,7 @@ func TestKafkaLagMetric(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewClient() error:\n%+v", err)
 	}
-	defer producer.Close()
+	t.Cleanup(producer.Close)
 
 	// Start the component
 	configuration := DefaultConfiguration()
