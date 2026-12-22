@@ -146,7 +146,7 @@ func TestProduceError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewCluster() error: %v", err)
 	}
-	defer cluster.Close()
+	t.Cleanup(cluster.Close)
 
 	// Fail every produce with a non-retriable error so the callback runs.
 	cluster.Fault(kfake.Fault{
