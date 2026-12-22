@@ -612,6 +612,8 @@ func TestKafkaLagMetric(t *testing.T) {
 		t.Fatalf("New() error:\n%+v", err)
 	}
 	helpers.StartStop(t, c)
+	rc := c.(*realComponent)
+	rc.kafkaOpts = append(rc.kafkaOpts, kgo.AutoCommitInterval(100*time.Millisecond))
 
 	// Start a worker with a callback that signals reception of a message, then
 	// blocks on a channel
