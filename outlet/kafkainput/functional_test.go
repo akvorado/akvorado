@@ -322,18 +322,33 @@ func TestWorkerStop(t *testing.T) {
 		t.Fatalf("New() error:\n%+v", err)
 	}
 	helpers.StartStop(t, c)
+	fetchFault := cluster.Fault(kfake.Fault{
+		Keys:    []kmsg.Key{kmsg.Fetch},
+		Observe: true,
+		Count:   -1,
+	})
 
 	var last int
+	var received atomic.Int32
+	enough := make(chan bool)
 	done := make(chan bool)
 	c.StartWorkers(func(int, chan<- ScaleRequest) (ReceiveFunc, ShutdownFunc) {
 		return func(_ context.Context, got []byte) error {
 				last, _ = strconv.Atoi(string(got))
+				if received.Add(1) == 20 {
+					close(enough)
+				}
 				return nil
 			}, func() {
 				close(done)
 			}
 	})
-	time.Sleep(50 * time.Millisecond)
+	fetchCtx, fetchCancel := context.WithTimeout(t.Context(), time.Second)
+	defer fetchCancel()
+	if err := fetchFault.Wait(fetchCtx, 1); err != nil {
+		t.Fatalf("Wait() error:\n%+v", err)
+	}
+	fetchFault.Remove()
 
 	// Start producing
 	producerConfiguration := kafka.DefaultConfiguration()
@@ -361,8 +376,12 @@ func TestWorkerStop(t *testing.T) {
 		}
 	}()
 
-	// Wait a bit and stop workers
-	time.Sleep(500 * time.Millisecond)
+	// Stop workers while messages are still produced
+	select {
+	case <-enough:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("Too long to get messages (got %d)", received.Load())
+	}
 	c.StopWorkers()
 	select {
 	case <-done:
