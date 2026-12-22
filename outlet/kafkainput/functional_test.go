@@ -139,6 +139,93 @@ func TestFakeKafka(t *testing.T) {
 	}
 }
 
+func TestPollRecordsBound(t *testing.T) {
+	r := reporter.NewMock(t)
+	topicName := fmt.Sprintf("test-topic2-%d", rand.Int())
+	expectedTopicName := fmt.Sprintf("%s-v%d", topicName, pb.Version)
+
+	cluster, err := kfake.NewCluster(
+		kfake.NumBrokers(1),
+		kfake.SeedTopics(1, expectedTopicName),
+		kfake.WithLogger(kafka.NewLogger(r)),
+	)
+	if err != nil {
+		t.Fatalf("NewCluster() error: %v", err)
+	}
+	t.Cleanup(cluster.Close)
+
+	producerConfiguration := kafka.DefaultConfiguration()
+	producerConfiguration.Brokers = cluster.ListenAddrs()
+	producerOpts, err := kafka.NewConfig(reporter.NewMock(t), producerConfiguration)
+	if err != nil {
+		t.Fatalf("NewConfig() error:\n%+v", err)
+	}
+	producer, err := kgo.NewClient(producerOpts...)
+	if err != nil {
+		t.Fatalf("NewClient() error:\n%+v", err)
+	}
+	t.Cleanup(producer.Close)
+
+	const total = 5 * maxPollRecords
+	var received atomic.Int32
+	gotAll := make(chan bool)
+	callback := func(context.Context, []byte) error {
+		if received.Add(1) == total {
+			close(gotAll)
+		}
+		return nil
+	}
+
+	configuration := DefaultConfiguration()
+	configuration.Topic = topicName
+	configuration.Brokers = cluster.ListenAddrs()
+	configuration.FetchMaxWaitTime = 100 * time.Millisecond
+	configuration.ConsumerGroup = fmt.Sprintf("outlet-%d", rand.Int())
+	c, err := New(r, configuration, Dependencies{Daemon: daemon.NewMock(t)})
+	if err != nil {
+		t.Fatalf("New() error:\n%+v", err)
+	}
+	helpers.StartStop(t, c)
+	fetchFault := cluster.Fault(kfake.Fault{
+		Keys:    []kmsg.Key{kmsg.Fetch},
+		Observe: true,
+		Count:   -1,
+	})
+	c.StartWorkers(func(int, chan<- ScaleRequest) (ReceiveFunc, ShutdownFunc) {
+		return callback, func() {}
+	})
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	if err := fetchFault.Wait(ctx, 1); err != nil {
+		t.Fatalf("Wait() error:\n%+v", err)
+	}
+	fetchFault.Remove()
+
+	// All the records fit in a single fetch from the broker.
+	records := make([]*kgo.Record, total)
+	for i := range records {
+		records[i] = &kgo.Record{Topic: expectedTopicName, Value: []byte("hello")}
+	}
+	if err := producer.ProduceSync(t.Context(), records...).FirstErr(); err != nil {
+		t.Fatalf("ProduceSync() error:\n%+v", err)
+	}
+
+	select {
+	case <-time.After(5 * time.Second):
+		t.Fatalf("Too long to get messages (got %d)", received.Load())
+	case <-gotAll:
+	}
+
+	gotMetrics := r.GetMetrics("akvorado_outlet_kafkainput_", "received_fetches_total")
+	expectedMetrics := map[string]string{
+		`received_fetches_total{worker="0"}`: "5",
+	}
+	if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
+		t.Errorf("Metrics (-got, +want):\n%s", diff)
+	}
+}
+
 func TestStartSeveralWorkers(t *testing.T) {
 	r := reporter.NewMock(t)
 	topicName := fmt.Sprintf("test-topic2-%d", rand.Int())

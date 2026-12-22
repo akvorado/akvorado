@@ -17,6 +17,12 @@ import (
 	"github.com/twmb/franz-go/plugin/kprom"
 )
 
+// maxPollRecords bounds the work done between two polls. A rebalance waits
+// until the records of the current poll are processed. The cost is small:
+// records over this limit stay buffered in the client, without new requests
+// to Kafka.
+const maxPollRecords = 1000
+
 // worker represents a worker
 type worker struct {
 	stop func()
@@ -91,7 +97,7 @@ func (c *realComponent) startOneWorker() error {
 			case <-ctx.Done():
 				return nil
 			default:
-				fetches := client.PollFetches(ctx)
+				fetches := client.PollRecords(ctx, maxPollRecords)
 				if fetches.IsClientClosed() {
 					logger.Error().Msg("client is closed")
 					return errors.New("client is closed")
