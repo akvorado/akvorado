@@ -186,23 +186,9 @@ func TestPollRecordsBound(t *testing.T) {
 		t.Fatalf("New() error:\n%+v", err)
 	}
 	helpers.StartStop(t, c)
-	fetchFault := cluster.Fault(kfake.Fault{
-		Keys:    []kmsg.Key{kmsg.Fetch},
-		Observe: true,
-		Count:   -1,
-	})
-	c.StartWorkers(func(int, chan<- ScaleRequest) (ReceiveFunc, ShutdownFunc) {
-		return callback, func() {}
-	})
 
-	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-	defer cancel()
-	if err := fetchFault.Wait(ctx, 1); err != nil {
-		t.Fatalf("Wait() error:\n%+v", err)
-	}
-	fetchFault.Remove()
-
-	// All the records fit in a single fetch from the broker.
+	// Produce all the records before the worker starts, so that a single fetch
+	// from the broker gets all of them.
 	records := make([]*kgo.Record, total)
 	for i := range records {
 		records[i] = &kgo.Record{Topic: expectedTopicName, Value: []byte("hello")}
@@ -210,6 +196,13 @@ func TestPollRecordsBound(t *testing.T) {
 	if err := producer.ProduceSync(t.Context(), records...).FirstErr(); err != nil {
 		t.Fatalf("ProduceSync() error:\n%+v", err)
 	}
+	rc := c.(*realComponent)
+	rc.kafkaOpts = append(rc.kafkaOpts,
+		kgo.ConsumeStartOffset(kgo.NewOffset().AtStart()),
+		kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()))
+	c.StartWorkers(func(int, chan<- ScaleRequest) (ReceiveFunc, ShutdownFunc) {
+		return callback, func() {}
+	})
 
 	select {
 	case <-time.After(5 * time.Second):
