@@ -13,7 +13,14 @@
 
 <script lang="ts" setup>
 import { inject, computed, toRef } from "vue";
-import { formatXps, dataColor, dataColorGrey } from "@/utils";
+import {
+  formatXps,
+  dataColor,
+  dataColorGrey,
+  html,
+  tooltipFormatter,
+  tooltipMarker,
+} from "@/utils";
 import { ThemeKey } from "@/components/ThemeProvider.vue";
 import type { GraphLineHandlerResult } from ".";
 import type { RowSelection } from "./RowActionsMenu.vue";
@@ -159,9 +166,9 @@ const graph = computed((): ECOption => {
       },
       backgroundColor: isDark.value ? "#222e" : "#eeee",
       textStyle: isDark.value ? { color: "#ddd" } : { color: "#222" },
-      formatter: (params) => {
+      formatter: tooltipFormatter((params) => {
         // We will use a custom formatter, notably to handle bidirectional tooltips.
-        if (!Array.isArray(params) || params.length === 0) return "";
+        if (!Array.isArray(params) || params.length === 0) return html``;
 
         const table: {
           key: string;
@@ -196,25 +203,22 @@ const graph = computed((): ECOption => {
           if (axis % 2 == 1) table[idx].up = val;
           else table[idx].down = val;
         });
-        const rows = table
-          .map((row) =>
-            [
-              `<tr>`,
-              `<td>${row.marker} ${row.seriesName}</td>`,
-              `<td class="pl-2">${data.bidirectional ? "↑" : ""}<b>${formatXps(
-                row.up,
-              )}</b></td>`,
-              data.bidirectional
-                ? `<td class="pl-2">↓<b>${formatXps(row.down)}</b></td>`
-                : "",
-              `</tr>`,
-            ].join(""),
-          )
-          .join("");
-        return `${
-          (params as TooltipCallbackDataParams[])[0].axisValueLabel
-        }<table>${rows}</table>`;
-      },
+        const rows = table.map(
+          (row) =>
+            html`<tr>
+              <td>${tooltipMarker(row.marker)} ${row.seriesName}</td>
+              <td class="pl-2">
+                ${data.bidirectional ? "↑" : ""}<b>${formatXps(row.up)}</b>
+              </td>
+              ${data.bidirectional ? html`<td class="pl-2">↓<b>${formatXps(row.down)}</b></td>` : ""}
+            </tr>`,
+        );
+        const label = (params as TooltipCallbackDataParams[])[0].axisValueLabel;
+        return html`${label}
+          <table>
+            ${rows}
+          </table>`;
+      }),
     };
 
   // Lines and stacked areas

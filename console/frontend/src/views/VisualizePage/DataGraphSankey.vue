@@ -7,7 +7,15 @@
 
 <script lang="ts" setup>
 import { inject, computed } from "vue";
-import { formatXps, dataColor, dataColorGrey, reverseDimension } from "@/utils";
+import {
+  formatXps,
+  dataColor,
+  dataColorGrey,
+  reverseDimension,
+  html,
+  tooltipFormatter,
+  tooltipMarker,
+} from "@/utils";
 import { ThemeKey } from "@/components/ThemeProvider.vue";
 import { ServerConfigKey } from "@/components/ServerConfigProvider.vue";
 import type { GraphSankeyHandlerResult } from ".";
@@ -123,19 +131,19 @@ const option = computed((): ECOption => {
     confine: true,
     trigger: "item",
     triggerOn: "mousemove",
-    formatter(params) {
-      if (Array.isArray(params)) return "";
+    formatter: tooltipFormatter((params) => {
+      if (Array.isArray(params)) return html``;
       const { dataType, marker, data, value } =
         params as TooltipCallbackDataParams;
       if (dataType === "node") {
         const nodeData = data as NonNullable<SankeySeriesOption["nodes"]>[0];
-        return [
-          marker,
-          `<span style="display:inline-block;margin-left:1em;">${nodeData.name}</span>`,
-          `<span style="display:inline-block;margin-left:2em;font-weight:bold;">${formatXps(
-            (value?.valueOf() as number) ?? 0,
-          )}`,
-        ].join("");
+        const xps = formatXps((value?.valueOf() as number) ?? 0);
+        return html`${tooltipMarker(marker)}<span
+            style="display:inline-block;margin-left:1em;"
+            >${nodeData.name}</span
+          ><span style="display:inline-block;margin-left:2em;font-weight:bold;"
+            >${xps}</span
+          >`;
       } else if (dataType === "edge") {
         const edgeData = data as NonNullable<SankeySeriesOption["edges"]>[0];
         const source =
@@ -143,16 +151,14 @@ const option = computed((): ECOption => {
         const target =
           edgeData.target?.toString().split(": ").slice(1).join(": ") ?? "???";
         return value
-          ? [
-              `${source} → ${target}`,
-              `<span style="display:inline-block;margin-left:2em;font-weight:bold;">${formatXps(
-                value.valueOf() as number,
-              )}`,
-            ].join("")
-          : "";
+          ? html`${source} → ${target}<span
+                style="display:inline-block;margin-left:2em;font-weight:bold;"
+                >${formatXps(value.valueOf() as number)}</span
+              >`
+          : html``;
       }
-      return "";
-    },
+      return html``;
+    }),
     valueFormatter: (value) => formatXps((value?.valueOf() as number) ?? 0),
   };
 

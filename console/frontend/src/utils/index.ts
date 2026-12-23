@@ -69,3 +69,5 @@ export function toCSV(rows: readonly (readonly (string | number)[])[]) {
 }
 
 export { dataColor, dataColorGrey } from "./palette.js";
+export { html, trustedHTML } from "./html.js";
+export { tooltipFormatter, tooltipMarker } from "./echarts.js";
