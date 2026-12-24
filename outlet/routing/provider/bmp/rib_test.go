@@ -656,3 +656,49 @@ func BenchmarkRTAEqual(b *testing.B) {
 		})
 	}
 }
+
+func TestRIBLookupNextHop(t *testing.T) {
+	r := newRIB(1)
+	prefix := netip.MustParsePrefix("2001:db8:1::/64")
+	for i, nh := range []string{"2001:db8::a", "2001:db8::b", "2001:db8::c"} {
+		r.AddRoute(prefix, rawRoute{
+			peer:       uint32(i),
+			nlri:       nlri{family: bgp.RF_IPv6_UC},
+			nextHop:    nextHop(netip.MustParseAddr(nh)),
+			attributes: routeAttributes{asn: uint32(100 + i)},
+			prefixLen:  64,
+		})
+	}
+	// This next hop is known, but not for the prefix we look up.
+	r.AddRoute(netip.MustParsePrefix("2001:db8:2::/64"), rawRoute{
+		peer:       1,
+		nlri:       nlri{family: bgp.RF_IPv6_UC},
+		nextHop:    nextHop(netip.MustParseAddr("2001:db8::d")),
+		attributes: routeAttributes{asn: 200},
+		prefixLen:  64,
+	})
+
+	for _, tc := range []struct {
+		name     string
+		nextHop  netip.Addr
+		expected uint32
+	}{
+		{"no next hop", netip.Addr{}, 100},
+		{"unspecified next hop", netip.IPv6Unspecified(), 100},
+		{"first route", netip.MustParseAddr("2001:db8::a"), 100},
+		{"middle route", netip.MustParseAddr("2001:db8::b"), 101},
+		{"last route", netip.MustParseAddr("2001:db8::c"), 102},
+		{"next hop of another prefix", netip.MustParseAddr("2001:db8::d"), 100},
+		{"unknown next hop", netip.MustParseAddr("2001:db8::e"), 100},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			attributes, _, _, found := r.LookupRoute(netip.MustParseAddr("2001:db8:1::1"), tc.nextHop)
+			if !found {
+				t.Fatal("LookupRoute() did not find a route")
+			}
+			if diff := helpers.Diff(attributes.asn, tc.expected); diff != "" {
+				t.Errorf("LookupRoute() (-got, +want):\n%s", diff)
+			}
+		})
+	}
+}

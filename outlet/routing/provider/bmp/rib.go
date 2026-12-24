@@ -462,6 +462,12 @@ func (r *rib) LookupRoute(ip, preferredNH netip.Addr) (routeAttributes, nextHop,
 		return routeAttributes{}, nextHop{}, 0, false
 	}
 
+	var preferredRef intern.Reference[nextHop]
+	hasPreferred := false
+	if preferredNH.IsValid() {
+		preferredRef, hasPreferred = rs.nextHops.Ref(nextHop(preferredNH))
+	}
+
 	var selectedRoute route
 	routeFound := false
 	for route := range rs.iterateRoutesForPrefixIndex(ref.idx) {
@@ -469,7 +475,10 @@ func (r *rib) LookupRoute(ip, preferredNH netip.Addr) (routeAttributes, nextHop,
 			selectedRoute = route
 			routeFound = true
 		}
-		if rs.nextHops.Get(route.nextHop) == nextHop(preferredNH) {
+		if !hasPreferred {
+			break
+		}
+		if route.nextHop == preferredRef {
 			selectedRoute = route
 			break
 		}
