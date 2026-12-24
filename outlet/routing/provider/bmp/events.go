@@ -102,8 +102,10 @@ func (p *Provider) removePeer(pkey peerKey, reason string) {
 	peerStr := pkey.ip.Unmap().String()
 	p.r.Info().Msgf("remove peer %s for exporter %s (reason: %s)", peerStr, exporterStr, reason)
 	start := p.d.Clock.Now()
-	defer p.metrics.locked.WithLabelValues("peer-removal").Observe(
-		float64(p.d.Clock.Now().Sub(start).Nanoseconds()) / 1000 / 1000 / 1000)
+	defer func() {
+		p.metrics.locked.WithLabelValues("peer-removal").Observe(
+			p.d.Clock.Now().Sub(start).Seconds())
+	}()
 	pinfo, ok := p.peers[pkey]
 	if !ok {
 		return

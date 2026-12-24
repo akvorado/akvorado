@@ -1513,3 +1513,50 @@ func TestBMP(t *testing.T) {
 		}
 	})
 }
+
+func TestPeerRemovalLockedDuration(t *testing.T) {
+	r := reporter.NewMock(t)
+	p, mockClock := NewMock(t, r, DefaultConfiguration())
+	p.PopulateRIB(t)
+
+	// Shards are locked in order: holding the last one blocks the flush.
+	first := p.rib.shards[0]
+	last := p.rib.shards[len(p.rib.shards)-1]
+	last.mu.Lock()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		for pkey := range p.peers {
+			p.removePeer(pkey, "test")
+		}
+	}()
+
+	// Wait for the flush to start.
+	started := false
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		if !first.mu.TryLock() {
+			started = true
+			break
+		}
+		first.mu.Unlock()
+	}
+	mockClock.Add(5 * time.Second)
+	last.mu.Unlock()
+	<-done
+	if !started {
+		t.Fatal("removePeer() did not start to flush the peer")
+	}
+
+	gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_",
+		"locked_duration_seconds_sum", "locked_duration_seconds_count")
+	expectedMetrics := map[string]string{
+		`locked_duration_seconds_sum{reason="peer-removal"}`:   "5",
+		`locked_duration_seconds_count{reason="peer-removal"}`: "1",
+	}
+	if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
+		t.Errorf("Metrics (-got, +want):\n%s", diff)
+	}
+}
