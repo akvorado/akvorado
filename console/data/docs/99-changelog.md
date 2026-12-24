@@ -34,12 +34,12 @@ cluster member once all the outlets run the new version:
 ```
 
 - 💥 *outlet*: move custom dictionaries from ClickHouse to the outlet
-- 🔒 *console*: escape dimension values in graph tooltips
 - ✨ *outlet*: SNMP and gNMI metadata providers skip exporters they are not
   configured for when they are not the last provider, unless configured with
   `::/0`. Static provider behavior is unchanged.
 - ✨ *docker*: add Grafana dashboards for Akvorado, Kafka, ClickHouse, the host,
   and the containers
+- 🔒 *console*: escape dimension values in graph tooltips
 - 🩹 *outlet*: fix sampling rate for Cisco IOS XE
 - 🩹 *outlet*: do not fail on a missing GeoIP directory when databases are optional
 - 🩹 *console*: fix filtering of large communities
