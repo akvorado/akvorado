@@ -9,7 +9,7 @@ require (
 	github.com/ClickHouse/ch-go v0.76.0
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
 	github.com/alecthomas/chroma/v3 v3.1.0
-	github.com/aperturerobotics/protobuf-go-lite v0.19.0
+	github.com/aperturerobotics/protobuf-go-lite v0.20.0
 	github.com/benbjohnson/clock v1.3.5
 	github.com/bio-routing/bio-rd v0.1.10
 	github.com/bits-and-blooms/bitset v1.30.0
