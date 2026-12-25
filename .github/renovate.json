@@ -189,7 +189,7 @@
       "groupName": "markdown",
       "matchPackageNames": [
         "/^github\\.com/yuin/goldmark/",
-        "github.com/alecthomas/chroma"
+        "/^github\\.com/alecthomas/chroma/"
       ]
     },
     {
