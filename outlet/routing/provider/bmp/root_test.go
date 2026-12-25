@@ -1380,6 +1380,59 @@ func TestBMP(t *testing.T) {
 		}
 	})
 
+	t.Run("reconnection from the same port", func(t *testing.T) {
+		r := reporter.NewMock(t)
+		config := DefaultConfiguration().(Configuration)
+		p, mockClock := NewMock(t, r, config)
+		helpers.StartStop(t, p)
+		connect := func(sourceAddr net.Addr) net.Conn {
+			t.Helper()
+			dialer := net.Dialer{LocalAddr: sourceAddr}
+			conn, err := dialer.DialContext(t.Context(), "tcp", p.LocalAddr().String())
+			if err != nil {
+				t.Fatalf("Dial() error:\n%+v", err)
+			}
+			t.Cleanup(func() {
+				conn.Close()
+			})
+			// Without this, the port cannot be reused immediately.
+			conn.(*net.TCPConn).SetLinger(0)
+			send(t, conn, "bmp-init.pcap")
+			send(t, conn, "bmp-peers-up.pcap")
+			send(t, conn, "bmp-eor.pcap")
+			send(t, conn, "bmp-reach.pcap")
+			return conn
+		}
+		check := func(closed, peers, routes string) {
+			t.Helper()
+			waitForMetrics(t, r, map[string]string{
+				`closed_connections_total{exporter="127.0.0.1"}`: closed,
+				`peers{exporter="127.0.0.1"}`:                    peers,
+				`routes{exporter="127.0.0.1"}`:                   routes,
+			}, "closed_connections_total", "peers", "routes")
+		}
+
+		// Connect to BMP. We get 4 peers and 17 routes.
+		conn := connect(nil)
+		check("0", "4", "17")
+
+		// Close the connection. The peers stay.
+		conn.Close()
+		check("1", "4", "17")
+
+		// Move the clock forward a bit. The peers stay.
+		mockClock.Add(config.Keep / 2)
+		check("1", "4", "17")
+
+		// Reconnect from the same source port, we have 4 new peers.
+		connect(conn.LocalAddr())
+		check("1", "8", "34")
+
+		// Move the clock forward a bit. The 4 old peers are removed.
+		mockClock.Add(config.Keep)
+		check("1", "4", "17")
+	})
+
 	t.Run("lookup", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()

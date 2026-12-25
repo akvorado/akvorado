@@ -100,6 +100,7 @@ func (p *Provider) Start() error {
 	p.t.Go(func() error {
 		labels := pprof.Labels("goroutine", "bmp-listener")
 		pprof.SetGoroutineLabels(pprof.WithLabels(context.Background(), labels))
+		var lastConnection uint64
 		for {
 			conn, err := helpers.Accept(ctx, listener, func(err error, delay time.Duration) {
 				errLogger.Err(err).
@@ -140,10 +141,12 @@ func (p *Provider) Start() error {
 				}
 			}
 			p.active.Store(true)
+			lastConnection++
+			connection := lastConnection
 			p.t.Go(func() error {
 				labels := pprof.Labels("goroutine", fmt.Sprintf("bmp-connection-%s", exporterStr))
 				pprof.SetGoroutineLabels(pprof.WithLabels(context.Background(), labels))
-				return p.serveConnection(tcpConn, exporter, exporterStr)
+				return p.serveConnection(tcpConn, exporter, connection, exporterStr)
 			})
 		}
 	})

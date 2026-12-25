@@ -29,7 +29,7 @@ type bmpMessage struct {
 // serveConnection handles the connection from an exporter. It reads BMP
 // messages from the TCP connection and sends them to a processing goroutine
 // via a bounded channel.
-func (p *Provider) serveConnection(conn *net.TCPConn, exporter netip.AddrPort, exporterStr string) error {
+func (p *Provider) serveConnection(conn *net.TCPConn, exporter netip.AddrPort, connection uint64, exporterStr string) error {
 	p.metrics.openedConnections.WithLabelValues(exporterStr).Inc()
 	metricsClosedConnections, _ := p.metrics.closedConnections.GetMetricWithLabelValues(exporterStr)
 	logger := p.r.With().Str("exporter", exporterStr).Logger()
@@ -47,7 +47,7 @@ func (p *Provider) serveConnection(conn *net.TCPConn, exporter netip.AddrPort, e
 		case <-stop:
 			<-processingDone
 			logger.Info().Msgf("connection down for %s", exporterStr)
-			p.handleConnectionDown(exporter)
+			p.handleConnectionDown(connection)
 		case <-p.t.Dying():
 			// No need to clean up
 		}
@@ -60,7 +60,7 @@ func (p *Provider) serveConnection(conn *net.TCPConn, exporter netip.AddrPort, e
 	// Start processing goroutine
 	p.t.Go(func() error {
 		defer close(processingDone)
-		p.processMessages(conn, exporter, exporterStr, ch)
+		p.processMessages(conn, exporter, connection, exporterStr, ch)
 		return nil
 	})
 	defer close(ch)
@@ -190,7 +190,7 @@ func (p *Provider) serveConnection(conn *net.TCPConn, exporter netip.AddrPort, e
 }
 
 // processMessages reads BMP messages from the channel and processes them.
-func (p *Provider) processMessages(conn *net.TCPConn, exporter netip.AddrPort, exporterStr string, ch <-chan bmpMessage) {
+func (p *Provider) processMessages(conn *net.TCPConn, exporter netip.AddrPort, connection uint64, exporterStr string, ch <-chan bmpMessage) {
 	logger := p.r.With().Str("exporter", exporterStr).Logger()
 	defer func() {
 		if r := recover(); r != nil {
@@ -214,7 +214,7 @@ func (p *Provider) processMessages(conn *net.TCPConn, exporter netip.AddrPort, e
 				return
 			}
 			body = body[bmp.BMP_PEER_HEADER_SIZE:]
-			pkey = peerKeyFromBMPPeerHeader(exporter, &msg.PeerHeader)
+			pkey = peerKeyFromBMPPeerHeader(exporter, connection, &msg.PeerHeader)
 			p.mu.RLock()
 			if pinfo, ok := p.peers[pkey]; ok {
 				marshallingOptions = pinfo.marshallingOptions

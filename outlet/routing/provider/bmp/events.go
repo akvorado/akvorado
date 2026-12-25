@@ -18,6 +18,7 @@ import (
 // peerKey is the key used to identify a peer
 type peerKey struct {
 	exporter      netip.AddrPort // exporter IP + source port
+	connection    uint64         // unique connection number
 	ip            netip.Addr     // peer IP
 	ptype         uint8          // peer type
 	distinguisher RD             // peer distinguisher
@@ -33,9 +34,10 @@ type peerInfo struct {
 }
 
 // peerKeyFromBMPPeerHeader computes the peer key from the BMP peer header.
-func peerKeyFromBMPPeerHeader(exporter netip.AddrPort, header *bmp.BMPPeerHeader) peerKey {
+func peerKeyFromBMPPeerHeader(exporter netip.AddrPort, connection uint64, header *bmp.BMPPeerHeader) peerKey {
 	return peerKey{
 		exporter:      exporter,
+		connection:    connection,
 		ip:            header.PeerAddress,
 		ptype:         header.PeerType,
 		distinguisher: RD(header.PeerDistinguisher),
@@ -118,12 +120,12 @@ func (p *Provider) removePeer(pkey peerKey, reason string) {
 	p.metrics.peerRemovalDone.WithLabelValues(exporterStr).Inc()
 }
 
-// markExporterAsStale marks all peers from an exporter as stale.
-func (p *Provider) markExporterAsStale(exporter netip.AddrPort, until time.Time) {
+// markConnectionAsStale marks all peers from a connection as stale.
+func (p *Provider) markConnectionAsStale(connection uint64, until time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for pkey, pinfo := range p.peers {
-		if pkey.exporter != exporter {
+		if pkey.connection != connection {
 			continue
 		}
 		pinfo.staleUntil = until
@@ -148,9 +150,9 @@ func (p *Provider) handlePeerDownNotification(pkey peerKey) {
 
 // handleConnectionDown handles a disconnect or a session termination
 // by marking all associated peers as stale.
-func (p *Provider) handleConnectionDown(exporter netip.AddrPort) {
+func (p *Provider) handleConnectionDown(connection uint64) {
 	until := p.d.Clock.Now().Add(p.config.Keep)
-	p.markExporterAsStale(exporter, until)
+	p.markConnectionAsStale(connection, until)
 }
 
 // handleConnectionUp handles the connection from a new exporter.
