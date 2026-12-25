@@ -186,9 +186,10 @@
       "matchManagers": [
         "gomod"
       ],
-      "groupName": "goldmark",
+      "groupName": "markdown",
       "matchPackageNames": [
-        "/^github\\.com/yuin/goldmark/"
+        "/^github\\.com/yuin/goldmark/",
+        "github.com/alecthomas/chroma"
       ]
     },
     {
