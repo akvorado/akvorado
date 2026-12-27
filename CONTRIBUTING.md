@@ -1,9 +1,47 @@
+# AI policy
+
+We adopt the LLM policy from [Python attrs](https://github.com/python-attrs/attrs/blob/main/.github/AI_POLICY.md).
+
+> [!CAUTION]
+> **TL;DR:**
+> - We take the responsibility for this project very seriously and we expect you
+>   to take your responsibility for your contributions seriously, too. This used
+>   to be a given, but it changed now that a pull request is just one prompt
+>   away.
+>
+> - Do not poison human interactions with LLM-generated text.
+>   Write it yourself, or don't post it at all.
+>   Broken English is better than LLM word salad.
+>
+> - Every contribution has to be backed by a human who unequivocally owns the
+>   copyright for all changes. No LLM bots in `Co-authored-by:`s.
+>
+> - DoS-by-slop leads to a permanent ban.
+>
+> - Absolutely **no** unsupervised agentic tools like OpenClaw.
+>
+> - Do **not** trigger bots like Copilot on this repository. GitHub won't let us
+>   block Copilot, but it's a great way to tell you didn't read this.
+>
+> ---
+>
+> By submitting a pull request, you certify that:
+>
+> - You are the author of the contribution or have the legal right to submit it.
+>
+> - You either hold the copyright to the changes or have explicit legal
+>   authorization to contribute them under this project's license.
+>
+> - You understand the code.
+>
+> - You accept full responsibility for it.
+
 # New features
 
 New features should be discussed. Open an issue before trying anything major.
 New features are not free to maintain and put a burden on the maintainers of the
 project, notably when it comes to fixing bugs and when they interfere with future
-evolutions.
+evolutions. Usage of LLMs exacerbate this point.
 
 # User friendliness
 
