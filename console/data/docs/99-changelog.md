@@ -43,6 +43,7 @@ cluster member once all the outlets run the new version:
 - 🩹 *outlet*: fix sampling rate for Cisco IOS XE
 - 🩹 *outlet*: do not fail on a missing GeoIP directory when databases are optional
 - 🩹 *outlet*: fix drop of BMP routes when an exporter reconnects from the same port
+- 🩹 *outlet*: fix memory leak when receiving EVPN routes without an IP prefix over BMP
 - 🩹 *console*: fix filtering of large communities
 - 🌱 *outlet*: answer Kafka rebalances faster when busy and add metrics for
   Kafka partitions revoked and lost during rebalances

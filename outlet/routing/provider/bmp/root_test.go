@@ -1613,3 +1613,59 @@ func TestPeerRemovalLockedDuration(t *testing.T) {
 		t.Errorf("Metrics (-got, +want):\n%s", diff)
 	}
 }
+
+func TestEVPNWithoutPrefix(t *testing.T) {
+	r := reporter.NewMock(t)
+	p, _ := NewMock(t, r, DefaultConfiguration())
+	pkey := peerKey{
+		exporter: netip.MustParseAddrPort("[::ffff:127.0.0.1]:47389"),
+		ip:       netip.MustParseAddr("::ffff:203.0.113.4"),
+	}
+
+	// Type 2 routes
+	macIP, err := bgp.NewEVPNMacIPAdvertisementRoute(
+		bgp.NewRouteDistinguisherTwoOctetAS(65017, 104),
+		bgp.EthernetSegmentIdentifier{},
+		0,
+		"00:53:00:00:00:01",
+		netip.MustParseAddr("192.0.2.1"),
+		[]uint32{100})
+	if err != nil {
+		t.Fatalf("NewEVPNMacIPAdvertisementRoute() error:\n%+v", err)
+	}
+	paths := []bgp.PathNLRI{{NLRI: macIP}}
+	reach, err := bgp.NewPathAttributeMpReachNLRI(bgp.RF_EVPN, paths, netip.MustParseAddr("2001:db8::7"))
+	if err != nil {
+		t.Fatalf("NewPathAttributeMpReachNLRI() error:\n%+v", err)
+	}
+	unreach, err := bgp.NewPathAttributeMpUnreachNLRI(bgp.RF_EVPN, paths)
+	if err != nil {
+		t.Fatalf("NewPathAttributeMpUnreachNLRI() error:\n%+v", err)
+	}
+	for _, attr := range []bgp.PathAttributeInterface{reach, reach, unreach} {
+		p.handleRouteMonitoring(pkey, &bmp.BMPRouteMonitoring{
+			BGPUpdate: bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{attr}, nil),
+		})
+	}
+
+	gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_", "routes", "prefixes_", "ignored_nlri")
+	expectedMetrics := map[string]string{
+		`routes{exporter="127.0.0.1"}`:                               "0",
+		`prefixes_added_total{exporter="127.0.0.1"}`:                 "0",
+		`prefixes_removed_total{exporter="127.0.0.1"}`:               "0",
+		`prefixes_updated_total{exporter="127.0.0.1"}`:               "0",
+		`ignored_nlri_total{exporter="127.0.0.1",type="l2vpn-evpn"}`: "3",
+	}
+	if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
+		t.Errorf("Metrics (-got, +want):\n%s", diff)
+	}
+
+	// Also check that no routes have been stored.
+	stored := 0
+	for _, rs := range p.rib.shards {
+		stored += len(rs.routes)
+	}
+	if diff := helpers.Diff(stored, 0); diff != "" {
+		t.Errorf("Stored routes (-got, +want):\n%s", diff)
+	}
+}

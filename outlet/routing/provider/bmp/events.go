@@ -410,6 +410,10 @@ func (p *Provider) handleRouteMonitoring(pkey peerKey, body *bmp.BMPRouteMonitor
 				p.metrics.ignoredNlri.WithLabelValues(exporterStr, family.String()).Inc()
 				continue
 			}
+			if !pfx.IsValid() {
+				p.metrics.ignoredNlri.WithLabelValues(exporterStr, family.String()).Inc()
+				continue
+			}
 			if pkey.ptype != bmp.BMP_PEER_TYPE_L3VPN && !p.isAcceptedRD(rd) {
 				continue
 			}
