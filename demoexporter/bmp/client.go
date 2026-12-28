@@ -112,6 +112,11 @@ func (c *Component) startBMPClient(ctx context.Context) {
 			}
 			buf.Write(pkt)
 		}
+		pkt, err = bmp.NewBMPRouteMonitoring(*peerHeader, bgp.NewEndOfRib(af)).Serialize()
+		if err != nil {
+			panic(err)
+		}
+		buf.Write(pkt)
 	}
 
 	// Send the packets on the wire
