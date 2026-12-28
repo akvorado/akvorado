@@ -567,10 +567,18 @@ func TestWorkerScaling(t *testing.T) {
 		t.Fatalf("Metrics (-got, +want):\n%s", diff)
 	}
 
-	// The stopped worker gives back its partitions. The exact count depends on
-	// the assignments.
-	gotMetrics = r.GetMetrics("akvorado_outlet_kafkainput_", "partitions_")
-	if revoked := gotMetrics["partitions_revoked_total"]; revoked == "" || revoked == "0" {
+	// The first worker had all the partitions and gives some of them to the
+	// second one. The exact count depends on the assignments.
+	var revoked string
+	for range 500 {
+		gotMetrics = r.GetMetrics("akvorado_outlet_kafkainput_", "partitions_")
+		revoked = gotMetrics["partitions_revoked_total"]
+		if revoked != "" && revoked != "0" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if revoked == "" || revoked == "0" {
 		t.Errorf("Metrics: partitions_revoked_total should not be %q", revoked)
 	}
 	if diff := helpers.Diff(gotMetrics["partitions_lost_total"], "0"); diff != "" {
