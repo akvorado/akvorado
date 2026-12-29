@@ -2583,6 +2583,79 @@
         "kind": "Panel",
         "spec": {
           "id": 126,
+          "title": "Provider BMP initial delay elapsed",
+          "description": "Number of times routes were used without receiving all the End-of-RIB markers.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "sum by (exporter) (rate(akvorado_outlet_routing_provider_bmp_initial_delay_elapsed_total[$__rate_interval]))",
+                        "legendFormat": "{{exporter}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "sortBy": "Max",
+                  "sortDesc": true,
+                  "calcs": [
+                    "mean",
+                    "max"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "ops",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-127": {
+        "kind": "Panel",
+        "spec": {
+          "id": 127,
           "title": "Provider BMP locked duration seconds",
           "description": "Duration during which the RIB is locked.",
           "links": [],
@@ -2652,10 +2725,10 @@
           }
         }
       },
-      "panel-127": {
+      "panel-128": {
         "kind": "Panel",
         "spec": {
-          "id": 127,
+          "id": 128,
           "title": "Provider BMP message queue full",
           "description": "Number of BMP messages hitting the message queue limit.",
           "links": [],
@@ -2725,10 +2798,10 @@
           }
         }
       },
-      "panel-128": {
+      "panel-129": {
         "kind": "Panel",
         "spec": {
-          "id": 128,
+          "id": 129,
           "title": "Provider BMP message queue not full",
           "description": "Number of BMP messages not hitting the message queue limit.",
           "links": [],
@@ -2748,79 +2821,6 @@
                       },
                       "spec": {
                         "expr": "sum by (exporter) (rate(akvorado_outlet_routing_provider_bmp_message_queue_notfull_total[$__rate_interval]))",
-                        "legendFormat": "{{exporter}}"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "sortBy": "Max",
-                  "sortDesc": true,
-                  "calcs": [
-                    "mean",
-                    "max"
-                  ]
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "ops",
-                  "min": 0,
-                  "custom": {
-                    "lineWidth": 1,
-                    "fillOpacity": 10,
-                    "showPoints": "never"
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-129": {
-        "kind": "Panel",
-        "spec": {
-          "id": 129,
-          "title": "Provider BMP opened connections",
-          "description": "Number of opened connections.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "expr": "sum by (exporter) (rate(akvorado_outlet_routing_provider_bmp_opened_connections_total[$__rate_interval]))",
                         "legendFormat": "{{exporter}}"
                       }
                     },
@@ -2948,6 +2948,79 @@
         "kind": "Panel",
         "spec": {
           "id": 130,
+          "title": "Provider BMP opened connections",
+          "description": "Number of opened connections.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "sum by (exporter) (rate(akvorado_outlet_routing_provider_bmp_opened_connections_total[$__rate_interval]))",
+                        "legendFormat": "{{exporter}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "sortBy": "Max",
+                  "sortDesc": true,
+                  "calcs": [
+                    "mean",
+                    "max"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "ops",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-131": {
+        "kind": "Panel",
+        "spec": {
+          "id": 131,
           "title": "Provider BMP panics",
           "description": "Number of fatal errors while processing BMP messages.",
           "links": [],
@@ -3017,10 +3090,10 @@
           }
         }
       },
-      "panel-131": {
+      "panel-132": {
         "kind": "Panel",
         "spec": {
-          "id": 131,
+          "id": 132,
           "title": "Provider BMP peers",
           "description": "Number of peers up.",
           "links": [],
@@ -3090,10 +3163,10 @@
           }
         }
       },
-      "panel-132": {
+      "panel-133": {
         "kind": "Panel",
         "spec": {
-          "id": 132,
+          "id": 133,
           "title": "Provider BMP prefixes added",
           "description": "Number of prefixes added to the RIB.",
           "links": [],
@@ -3163,10 +3236,10 @@
           }
         }
       },
-      "panel-133": {
+      "panel-134": {
         "kind": "Panel",
         "spec": {
-          "id": 133,
+          "id": 134,
           "title": "Provider BMP prefixes removed",
           "description": "Number of prefixes removed from the RIB.",
           "links": [],
@@ -3236,10 +3309,10 @@
           }
         }
       },
-      "panel-134": {
+      "panel-135": {
         "kind": "Panel",
         "spec": {
-          "id": 134,
+          "id": 135,
           "title": "Provider BMP prefixes updated",
           "description": "Number of prefixes updated in the RIB.",
           "links": [],
@@ -3309,10 +3382,10 @@
           }
         }
       },
-      "panel-135": {
+      "panel-136": {
         "kind": "Panel",
         "spec": {
-          "id": 135,
+          "id": 136,
           "title": "Provider BMP received messages",
           "description": "Number of BMP messages received.",
           "links": [],
@@ -3382,10 +3455,10 @@
           }
         }
       },
-      "panel-136": {
+      "panel-137": {
         "kind": "Panel",
         "spec": {
-          "id": 136,
+          "id": 137,
           "title": "Provider BMP removed peers",
           "description": "Number of peers removed from the RIB.",
           "links": [],
@@ -3455,10 +3528,10 @@
           }
         }
       },
-      "panel-137": {
+      "panel-138": {
         "kind": "Panel",
         "spec": {
-          "id": 137,
+          "id": 138,
           "title": "Provider BMP routes",
           "description": "Number of routes up.",
           "links": [],
@@ -3528,10 +3601,10 @@
           }
         }
       },
-      "panel-138": {
+      "panel-139": {
         "kind": "Panel",
         "spec": {
-          "id": 138,
+          "id": 139,
           "title": "Routing failed lookups",
           "description": "Number of failed routing lookups.",
           "links": [],
@@ -3552,74 +3625,6 @@
                       "spec": {
                         "expr": "sum (rate(akvorado_outlet_routing_routing_failed_lookups_total[$__rate_interval]))",
                         "legendFormat": "routing_failed_lookups_total"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "calcs": []
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "ops",
-                  "min": 0,
-                  "custom": {
-                    "lineWidth": 1,
-                    "fillOpacity": 10,
-                    "showPoints": "never"
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-139": {
-        "kind": "Panel",
-        "spec": {
-          "id": 139,
-          "title": "Routing lookups",
-          "description": "Number of routing lookups.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "expr": "sum (rate(akvorado_outlet_routing_routing_lookups_total[$__rate_interval]))",
-                        "legendFormat": "routing_lookups_total"
                       }
                     },
                     "refId": "A",
@@ -3741,6 +3746,74 @@
         "kind": "Panel",
         "spec": {
           "id": 140,
+          "title": "Routing lookups",
+          "description": "Number of routing lookups.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "sum (rate(akvorado_outlet_routing_routing_lookups_total[$__rate_interval]))",
+                        "legendFormat": "routing_lookups_total"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "ops",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-141": {
+        "kind": "Panel",
+        "spec": {
+          "id": 141,
           "title": "Migrations applied steps",
           "description": "Number of migration steps applied.",
           "links": [],
@@ -3805,10 +3878,10 @@
           }
         }
       },
-      "panel-141": {
+      "panel-142": {
         "kind": "Panel",
         "spec": {
-          "id": 141,
+          "id": 142,
           "title": "Migrations not applied steps",
           "description": "Number of migration steps not applied.",
           "links": [],
@@ -3873,10 +3946,10 @@
           }
         }
       },
-      "panel-142": {
+      "panel-143": {
         "kind": "Panel",
         "spec": {
-          "id": 142,
+          "id": 143,
           "title": "Running migrations",
           "description": "Database migrations in progress.",
           "links": [],
@@ -3941,10 +4014,10 @@
           }
         }
       },
-      "panel-143": {
+      "panel-144": {
         "kind": "Panel",
         "spec": {
-          "id": 143,
+          "id": 144,
           "title": "Queries",
           "description": "Number of requests to ClickHouse.",
           "links": [],
@@ -4014,10 +4087,10 @@
           }
         }
       },
-      "panel-144": {
+      "panel-145": {
         "kind": "Panel",
         "spec": {
-          "id": 144,
+          "id": 145,
           "title": "HTTP server cache hit",
           "description": "Number of requests served from cache.",
           "links": [],
@@ -4087,10 +4160,10 @@
           }
         }
       },
-      "panel-145": {
+      "panel-146": {
         "kind": "Panel",
         "spec": {
-          "id": 145,
+          "id": 146,
           "title": "HTTP server cache miss",
           "description": "Number of requests not served from cache.",
           "links": [],
@@ -4160,10 +4233,10 @@
           }
         }
       },
-      "panel-146": {
+      "panel-147": {
         "kind": "Panel",
         "spec": {
-          "id": 146,
+          "id": 147,
           "title": "HTTP server inflight requests",
           "description": "Number of requests currently being served by the HTTP server.",
           "links": [],
@@ -4233,10 +4306,10 @@
           }
         }
       },
-      "panel-147": {
+      "panel-148": {
         "kind": "Panel",
         "spec": {
-          "id": 147,
+          "id": 148,
           "title": "HTTP server request duration seconds",
           "description": "Latencies for served requests.",
           "links": [],
@@ -4339,10 +4412,10 @@
           }
         }
       },
-      "panel-148": {
+      "panel-149": {
         "kind": "Panel",
         "spec": {
-          "id": 148,
+          "id": 149,
           "title": "HTTP server requests",
           "description": "Number of requests handled by an handler.",
           "links": [],
@@ -4412,10 +4485,83 @@
           }
         }
       },
-      "panel-149": {
+      "panel-15": {
         "kind": "Panel",
         "spec": {
-          "id": 149,
+          "id": 15,
+          "title": "Input SCTP errors",
+          "description": "Errors while receiving messages.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "sum by (listener, exporter) (rate(akvorado_inlet_flow_input_sctp_errors_total[$__rate_interval]))",
+                        "legendFormat": "{{listener}} {{exporter}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "sortBy": "Max",
+                  "sortDesc": true,
+                  "calcs": [
+                    "mean",
+                    "max"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "ops",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-150": {
+        "kind": "Panel",
+        "spec": {
+          "id": 150,
           "title": "HTTP server response size bytes",
           "description": "Response sizes for requests.",
           "links": [],
@@ -4518,83 +4664,10 @@
           }
         }
       },
-      "panel-15": {
+      "panel-151": {
         "kind": "Panel",
         "spec": {
-          "id": 15,
-          "title": "Input SCTP errors",
-          "description": "Errors while receiving messages.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "expr": "sum by (listener, exporter) (rate(akvorado_inlet_flow_input_sctp_errors_total[$__rate_interval]))",
-                        "legendFormat": "{{listener}} {{exporter}}"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "sortBy": "Max",
-                  "sortDesc": true,
-                  "calcs": [
-                    "mean",
-                    "max"
-                  ]
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "ops",
-                  "min": 0,
-                  "custom": {
-                    "lineWidth": 1,
-                    "fillOpacity": 10,
-                    "showPoints": "never"
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-150": {
-        "kind": "Panel",
-        "spec": {
-          "id": 150,
+          "id": 151,
           "title": "Remote data source data",
           "description": "Number of objects imported from a given source.",
           "links": [],
@@ -4664,10 +4737,10 @@
           }
         }
       },
-      "panel-151": {
+      "panel-152": {
         "kind": "Panel",
         "spec": {
-          "id": 151,
+          "id": 152,
           "title": "Remote data source errors",
           "description": "Number of failed updates for a remote data source.",
           "links": [],
@@ -4737,10 +4810,10 @@
           }
         }
       },
-      "panel-152": {
+      "panel-153": {
         "kind": "Panel",
         "spec": {
-          "id": 152,
+          "id": 153,
           "title": "Remote data source updates",
           "description": "Number of successful updates for a remote data source.",
           "links": [],
@@ -4810,10 +4883,10 @@
           }
         }
       },
-      "panel-153": {
+      "panel-154": {
         "kind": "Panel",
         "spec": {
-          "id": 153,
+          "id": 154,
           "title": "Dropped log messages",
           "description": "Number of log messages dropped.",
           "links": [],
@@ -4883,10 +4956,10 @@
           }
         }
       },
-      "panel-154": {
+      "panel-155": {
         "kind": "Panel",
         "spec": {
-          "id": 154,
+          "id": 155,
           "title": "Info",
           "description": "Akvorado build information.",
           "links": [],
@@ -4956,10 +5029,10 @@
           }
         }
       },
-      "panel-155": {
+      "panel-156": {
         "kind": "Panel",
         "spec": {
-          "id": 155,
+          "id": 156,
           "title": "Uptime seconds",
           "description": "Number of seconds the application is running.",
           "links": [],
@@ -5029,10 +5102,10 @@
           }
         }
       },
-      "panel-156": {
+      "panel-157": {
         "kind": "Panel",
         "spec": {
-          "id": 156,
+          "id": 157,
           "title": "Log volume",
           "description": "Number of log lines by level.",
           "links": [],
@@ -5100,10 +5173,10 @@
           }
         }
       },
-      "panel-157": {
+      "panel-158": {
         "kind": "Panel",
         "spec": {
-          "id": 157,
+          "id": 158,
           "title": "Logs",
           "description": "",
           "links": [],
@@ -15331,25 +15404,7 @@
                           }
                         }
                       }
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          {
-            "kind": "RowsLayoutRow",
-            "spec": {
-              "title": "Orchestrator: ClickHouse",
-              "collapse": true,
-              "layout": {
-                "kind": "AutoGridLayout",
-                "spec": {
-                  "maxColumnCount": 3,
-                  "columnWidthMode": "standard",
-                  "rowHeightMode": "standard",
-                  "fillScreen": false,
-                  "items": [
+                    },
                     {
                       "kind": "AutoGridLayoutItem",
                       "spec": {
@@ -15373,7 +15428,25 @@
                           }
                         }
                       }
-                    },
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "title": "Orchestrator: ClickHouse",
+              "collapse": true,
+              "layout": {
+                "kind": "AutoGridLayout",
+                "spec": {
+                  "maxColumnCount": 3,
+                  "columnWidthMode": "standard",
+                  "rowHeightMode": "standard",
+                  "fillScreen": false,
+                  "items": [
                     {
                       "kind": "AutoGridLayoutItem",
                       "spec": {
@@ -15421,6 +15494,30 @@
                           }
                         }
                       }
+                    },
+                    {
+                      "kind": "AutoGridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-143"
+                        },
+                        "conditionalRendering": {
+                          "kind": "ConditionalRenderingGroup",
+                          "spec": {
+                            "visibility": "show",
+                            "condition": "and",
+                            "items": [
+                              {
+                                "kind": "ConditionalRenderingData",
+                                "spec": {
+                                  "value": true
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
                     }
                   ]
                 }
@@ -15445,7 +15542,7 @@
                       "spec": {
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-143"
+                          "name": "panel-144"
                         },
                         "conditionalRendering": {
                           "kind": "ConditionalRenderingGroup",
@@ -15482,30 +15579,6 @@
                   "rowHeightMode": "standard",
                   "fillScreen": false,
                   "items": [
-                    {
-                      "kind": "AutoGridLayoutItem",
-                      "spec": {
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-144"
-                        },
-                        "conditionalRendering": {
-                          "kind": "ConditionalRenderingGroup",
-                          "spec": {
-                            "visibility": "show",
-                            "condition": "and",
-                            "items": [
-                              {
-                                "kind": "ConditionalRenderingData",
-                                "spec": {
-                                  "value": true
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      }
-                    },
                     {
                       "kind": "AutoGridLayoutItem",
                       "spec": {
@@ -15697,25 +15770,7 @@
                           }
                         }
                       }
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          {
-            "kind": "RowsLayoutRow",
-            "spec": {
-              "title": "Process",
-              "collapse": true,
-              "layout": {
-                "kind": "AutoGridLayout",
-                "spec": {
-                  "maxColumnCount": 3,
-                  "columnWidthMode": "standard",
-                  "rowHeightMode": "standard",
-                  "fillScreen": false,
-                  "items": [
+                    },
                     {
                       "kind": "AutoGridLayoutItem",
                       "spec": {
@@ -15739,7 +15794,25 @@
                           }
                         }
                       }
-                    },
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "title": "Process",
+              "collapse": true,
+              "layout": {
+                "kind": "AutoGridLayout",
+                "spec": {
+                  "maxColumnCount": 3,
+                  "columnWidthMode": "standard",
+                  "rowHeightMode": "standard",
+                  "fillScreen": false,
+                  "items": [
                     {
                       "kind": "AutoGridLayoutItem",
                       "spec": {
@@ -15787,6 +15860,30 @@
                           }
                         }
                       }
+                    },
+                    {
+                      "kind": "AutoGridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-156"
+                        },
+                        "conditionalRendering": {
+                          "kind": "ConditionalRenderingGroup",
+                          "spec": {
+                            "visibility": "show",
+                            "condition": "and",
+                            "items": [
+                              {
+                                "kind": "ConditionalRenderingData",
+                                "spec": {
+                                  "value": true
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
                     }
                   ]
                 }
@@ -15811,7 +15908,7 @@
                         "height": 5,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-156"
+                          "name": "panel-157"
                         }
                       }
                     },
@@ -15824,7 +15921,7 @@
                         "height": 12,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-157"
+                          "name": "panel-158"
                         }
                       }
                     }

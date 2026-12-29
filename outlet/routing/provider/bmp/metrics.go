@@ -18,6 +18,7 @@ type metrics struct {
 	panics              *reporter.CounterVec
 	locked              *reporter.SummaryVec
 	peerRemovalDone     *reporter.CounterVec
+	initialDelayElapsed *reporter.CounterVec
 	messageQueueFull    *reporter.CounterVec
 	messageQueueNotFull *reporter.CounterVec
 	prefixesAdded       *reporter.CounterVec
@@ -109,6 +110,13 @@ func (p *Provider) initMetrics() {
 		reporter.CounterOpts{
 			Name: "removed_peers_total",
 			Help: "Number of peers removed from the RIB.",
+		},
+		[]string{"exporter"},
+	)
+	p.metrics.initialDelayElapsed = p.r.CounterVec(
+		reporter.CounterOpts{
+			Name: "initial_delay_elapsed_total",
+			Help: "Number of times routes were used without receiving all the End-of-RIB markers.",
 		},
 		[]string{"exporter"},
 	)

@@ -192,10 +192,20 @@ allocated from 0). The tree only holds a prefix reference: the prefix index and
 a generation number. The generation is bumped when an index is freed, so a
 reference to a recycled index is detected instead of returning the wrong prefix.
 
-The RIB is split into shards, 16 by default and 256 at most. Each shard has its
+Each BMP connection has its own RIB, and an exporter has only one connection.
+When an exporter reconnects, lookups use the previous RIB until the new one is
+complete: each peer has sent an End-of-RIB marker for each address family, with
+no new peer during the next 5 seconds, or `initial-delay` has expired. Then, the
+previous RIB is dropped. Exporters without a complete RIB use the complete RIB
+with the most prefixes, unless `exporter-fallback` is disabled. Lookups block if
+there is no such RIB. They also block on start, until all the connected
+exporters are complete or `initial-delay` has expired, as the first RIB may not
+be the best one.
+
+A RIB is split into shards, 4 by default and 256 at most. Each shard has its
 own lock, its own free list and its own interning pools, and its number is
-encoded in the high bits of the prefix index. Several BMP connections can
-therefore update the RIB at the same time. The prefix tree stays shared: writers
+encoded in the high bits of the prefix index. Updating a route therefore only
+blocks the lookups in the same shard. The prefix tree stays shared: writers
 take a mutex and modify a copy, readers get the current tree through an atomic
 pointer and never block. With tens of millions of routes, a single lock was
 contended by the outlet workers, the routers sending updates, and the flush of a
@@ -405,11 +415,6 @@ the setup. The revisions are pinned in `cmd/helper/grafana/community.go`.
   termination of a bunch of goroutines. Unlike contexts, it also
   enables us to catch errors in goroutines and react to them (most of
   the time by dying).
-- [github.com/benbjohnson/clock](https://github.com/benbjohnson/clock) is
-  used instead of the `time` module when we want to be able to mock
-  the clock. This is used, for example, in the console and in the BMP
-  provider. Newer tests rely on `testing/synctest` instead, which controls time
-  without changing the code under test.
 - [github.com/cenkalti/backoff/v7](https://github.com/cenkalti/backoff)
   provides an exponential backoff algorithm for retries.
 - [github.com/eapache/go-resiliency](https://github.com/eapache/go-resiliency)

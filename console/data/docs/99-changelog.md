@@ -33,7 +33,20 @@ cluster member once all the outlets run the new version:
 # docker compose exec clickhouse clickhouse-client --query "DROP DICTIONARY IF EXISTS custom_dict_NAME"
 ```
 
+Another big change is the rework of the BMP receiver. Previously, all received
+routes were recorded into a single RIB. With many exporters, its performance was
+not optimal. Instead, we use one RIB per exporter and fall back to the RIB
+with most prefixes if no RIB is present for a given exporter. A user can still
+use one BMP feed for everyone, or one feed for each exporter, or a mix of both.
+The memory usage increases as routes are not shared between exporters anymore.
+This also improves the correctness of the data returned (notably when one
+exporter has a more specific route than another one). Another breaking change is
+that only one BMP session is allowed from a given source address. Also, routes
+are only used once complete: on start, flow processing is paused until then, for
+1 minute at most by default (see `initial-delay`).
+
 - 💥 *outlet*: move custom dictionaries from ClickHouse to the outlet
+- 💥 *outlet*: per-exporter RIBs for BMP routes (with a fallback to the RIB with most prefixes)
 - ✨ *outlet*: SNMP and gNMI metadata providers skip exporters they are not
   configured for when they are not the last provider, unless configured with
   `::/0`. Static provider behavior is unchanged.

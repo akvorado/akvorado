@@ -15,7 +15,6 @@ import (
 	"akvorado/common/reporter"
 	"akvorado/outlet/routing/provider"
 
-	"github.com/benbjohnson/clock"
 	"github.com/google/go-cmp/cmp"
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
 	"github.com/osrg/gobgp/v4/pkg/packet/bmp"
@@ -23,32 +22,31 @@ import (
 
 // NewMock creates a new mock provider for BMP (it's a real one
 // listening to a random port).
-func NewMock(t *testing.T, r *reporter.Reporter, conf provider.Configuration) (*Provider, *clock.Mock) {
+func NewMock(t *testing.T, r *reporter.Reporter, conf provider.Configuration) *Provider {
 	t.Helper()
-	mockClock := clock.NewMock()
 	confP := conf.(Configuration)
 	confP.Listen = "127.0.0.1:0"
 	p, err := confP.New(r, Dependencies{
 		Daemon: daemon.NewMock(t),
-		Clock:  mockClock,
 	})
 	if err != nil {
 		t.Fatalf("New() error:\n%+v", err)
 	}
-	return p.(*Provider), mockClock
+	return p.(*Provider)
 }
 
 // PopulateRIB populates the RIB with a few entries.
 func (p *Provider) PopulateRIB(t *testing.T) {
 	t.Helper()
-	p.active.Store(true)
-	pinfo := p.addPeer(peerKey{
-		exporter: netip.MustParseAddrPort("[::ffff:127.0.0.1]:47389"),
-		ip:       netip.MustParseAddr("::ffff:203.0.113.4"),
-		ptype:    bmp.BMP_PEER_TYPE_GLOBAL,
-		asn:      64500,
+	c := p.newConnection(nil, netip.MustParseAddr("127.0.0.1"))
+	p.registerConnection(c)
+	p.attachConnection(c)
+	pinfo := p.addPeer(c, peerKey{
+		ip:    netip.MustParseAddr("::ffff:203.0.113.4"),
+		ptype: bmp.BMP_PEER_TYPE_GLOBAL,
+		asn:   64500,
 	})
-	p.rib.AddRoute(netip.MustParsePrefix("::ffff:192.0.2.0/123"), rawRoute{
+	c.rib.AddRoute(netip.MustParsePrefix("::ffff:192.0.2.0/123"), rawRoute{
 		peer:    pinfo.reference,
 		nlri:    nlri{family: bgp.RF_IPv4_UC, path: 1},
 		nextHop: nextHop(netip.MustParseAddr("::ffff:198.51.100.4")),
@@ -60,7 +58,7 @@ func (p *Provider) PopulateRIB(t *testing.T) {
 		},
 		prefixLen: 96 + 27,
 	})
-	p.rib.AddRoute(netip.MustParsePrefix("::ffff:192.0.2.0/123"), rawRoute{
+	c.rib.AddRoute(netip.MustParsePrefix("::ffff:192.0.2.0/123"), rawRoute{
 		peer:    pinfo.reference,
 		nlri:    nlri{family: bgp.RF_IPv4_UC, path: 2},
 		nextHop: nextHop(netip.MustParseAddr("::ffff:198.51.100.8")),
@@ -71,7 +69,7 @@ func (p *Provider) PopulateRIB(t *testing.T) {
 		},
 		prefixLen: 96 + 27,
 	})
-	p.rib.AddRoute(netip.MustParsePrefix("::ffff:192.0.2.128/123"), rawRoute{
+	c.rib.AddRoute(netip.MustParsePrefix("::ffff:192.0.2.128/123"), rawRoute{
 		peer:    pinfo.reference,
 		nlri:    nlri{family: bgp.RF_IPv4_UC},
 		nextHop: nextHop(netip.MustParseAddr("::ffff:198.51.100.8")),
@@ -82,14 +80,14 @@ func (p *Provider) PopulateRIB(t *testing.T) {
 		},
 		prefixLen: 96 + 27,
 	})
-	p.rib.AddRoute(netip.MustParsePrefix("::ffff:1.0.0.0/120"), rawRoute{
+	c.rib.AddRoute(netip.MustParsePrefix("::ffff:1.0.0.0/120"), rawRoute{
 		peer:       pinfo.reference,
 		nlri:       nlri{family: bgp.RF_IPv4_UC},
 		nextHop:    nextHop(netip.MustParseAddr("::ffff:198.51.100.8")),
 		attributes: routeAttributes{asn: 65300},
 		prefixLen:  96 + 24,
 	})
-	p.rib.AddRoute(netip.MustParsePrefix("::ffff:192.168.144.0/117"), rawRoute{
+	c.rib.AddRoute(netip.MustParsePrefix("::ffff:192.168.144.0/117"), rawRoute{
 		peer:    pinfo.reference,
 		nlri:    nlri{rd: 10, family: bgp.RF_IPv4_UC, path: 0},
 		nextHop: nextHop(netip.MustParseAddr("::ffff:203.0.113.14")),
@@ -99,7 +97,7 @@ func (p *Provider) PopulateRIB(t *testing.T) {
 		},
 		prefixLen: 96 + 21,
 	})
-	p.rib.AddRoute(netip.MustParsePrefix("::ffff:192.168.144.0/118"), rawRoute{
+	c.rib.AddRoute(netip.MustParsePrefix("::ffff:192.168.144.0/118"), rawRoute{
 		peer:    pinfo.reference,
 		nlri:    nlri{rd: 10, family: bgp.RF_IPv4_UC, path: 0},
 		nextHop: nextHop(netip.MustParseAddr("::ffff:203.0.113.15")),
@@ -109,7 +107,7 @@ func (p *Provider) PopulateRIB(t *testing.T) {
 		},
 		prefixLen: 96 + 22,
 	})
-	p.rib.AddRoute(netip.MustParsePrefix("::ffff:192.168.148.0/118"), rawRoute{
+	c.rib.AddRoute(netip.MustParsePrefix("::ffff:192.168.148.0/118"), rawRoute{
 		peer:    pinfo.reference,
 		nlri:    nlri{rd: 10, family: bgp.RF_IPv4_UC, path: 0},
 		nextHop: nextHop(netip.MustParseAddr("::ffff:203.0.113.15")),
@@ -119,7 +117,7 @@ func (p *Provider) PopulateRIB(t *testing.T) {
 		},
 		prefixLen: 96 + 22,
 	})
-	p.rib.AddRoute(netip.MustParsePrefix("::ffff:192.168.148.1/128"), rawRoute{
+	c.rib.AddRoute(netip.MustParsePrefix("::ffff:192.168.148.1/128"), rawRoute{
 		peer:    pinfo.reference,
 		nlri:    nlri{rd: 10, family: bgp.RF_IPv4_UC, path: 0},
 		nextHop: nextHop(netip.MustParseAddr("::ffff:203.0.113.14")),
@@ -129,6 +127,9 @@ func (p *Provider) PopulateRIB(t *testing.T) {
 		},
 		prefixLen: 96 + 32,
 	})
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.markReady(c)
 }
 
 // LocalAddr returns the address the BMP collector is listening to.

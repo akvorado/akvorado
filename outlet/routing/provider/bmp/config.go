@@ -26,8 +26,6 @@ type Configuration struct {
 	CollectASPaths bool
 	// CollectCommunities is true when we want to collect communities
 	CollectCommunities bool
-	// Keep tells how long to keep routes from a BMP client when it goes down
-	Keep time.Duration `validate:"min=1s"`
 	// ReceiveBuffer is the value of the requested buffer size for each
 	// receiving buffer in the kernel. When 0, the value is left to the default
 	// value set by the kernel (net.ipv4.tcp_rmem[1]). The value cannot exceed
@@ -36,7 +34,15 @@ type Configuration struct {
 	// MessageBuffer is the maximum number of BMP messages buffered between the
 	// TCP reader and the message processor.
 	MessageBuffer uint `validate:"min=1"`
-	// RIBShards is the number of shards for the RIB. Each shard has its own
+	// Keep tells how long to keep routes from a BMP client when it goes down
+	Keep time.Duration `validate:"min=1s"`
+	// InitialDelay tells how long to wait for an exporter to send all its routes
+	// before using them.
+	InitialDelay time.Duration `validate:"min=1s,max=1h"`
+	// ExporterFallback tells to use the RIB with the most prefixes for exporters
+	// without a RIB.
+	ExporterFallback bool
+	// RIBShards is the number of shards for each RIB. Each shard has its own
 	// lock, enabling concurrent route operations on different shards. The
 	// maximum value matches shardBits constant in rib.go.
 	RIBShards uint `validate:"oneof=1 2 4 8 16 32 64 128 256"`
@@ -51,7 +57,9 @@ func DefaultConfiguration() provider.Configuration {
 		CollectCommunities: true,
 		Keep:               5 * time.Minute,
 		MessageBuffer:      10000,
-		RIBShards:          16,
+		InitialDelay:       time.Minute,
+		ExporterFallback:   true,
+		RIBShards:          4,
 	}
 }
 

@@ -16,12 +16,20 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/benbjohnson/clock"
 	"gopkg.in/tomb.v2"
 
 	"akvorado/common/helpers"
 	"akvorado/common/reporter"
 	"akvorado/outlet/routing/provider"
+)
+
+// providerState tells if the provider has enough routes to use the fallback.
+type providerState int
+
+const (
+	stateIdle     providerState = iota // no connection yet
+	stateStarting                      // waiting for complete RIBs
+	stateStarted                       // all RIBs were complete once or the initial delay is over
 )
 
 // Provider represents the BMP provider.
@@ -37,12 +45,11 @@ type Provider struct {
 	address net.Addr
 	metrics metrics
 
-	// RIB management with peers
-	rib               *rib
-	peers             map[peerKey]*peerInfo
-	lastPeerReference uint32
-	staleTimer        *clock.Timer
-	mu                sync.RWMutex
+	// RIB management
+	ribs        atomic.Pointer[ribSet]     // RIBs used for lookups, updated with the lock held
+	connections map[netip.Addr]*connection // last connection of each exporter
+	state       providerState
+	mu          sync.Mutex
 }
 
 // Dependencies define the dependencies of the BMP component.
@@ -55,17 +62,17 @@ var (
 
 // New creates a new BMP component from its configuration.
 func (configuration Configuration) New(r *reporter.Reporter, dependencies Dependencies) (provider.Provider, error) {
-	if dependencies.Clock == nil {
-		dependencies.Clock = clock.New()
-	}
 	p := Provider{
 		r:      r,
 		d:      &dependencies,
 		config: configuration,
 
-		rib:   newRIB(int(configuration.RIBShards)),
-		peers: make(map[peerKey]*peerInfo),
+		connections: make(map[netip.Addr]*connection),
 	}
+	p.ribs.Store(&ribSet{
+		exporters: make(map[netip.Addr]*connection),
+		changed:   make(chan struct{}),
+	})
 	if len(p.config.RDs) > 0 {
 		p.acceptedRDs = make(map[RD]struct{})
 		for _, rd := range p.config.RDs {
@@ -78,7 +85,6 @@ func (configuration Configuration) New(r *reporter.Reporter, dependencies Depend
 			p.acceptedRTs[rt] = struct{}{}
 		}
 	}
-	p.staleTimer = p.d.Clock.AfterFunc(time.Hour, p.removeStalePeers)
 
 	p.d.Daemon.Track(&p.t, "outlet/bmp")
 	p.initMetrics()
@@ -100,7 +106,6 @@ func (p *Provider) Start() error {
 	p.t.Go(func() error {
 		labels := pprof.Labels("goroutine", "bmp-listener")
 		pprof.SetGoroutineLabels(pprof.WithLabels(context.Background(), labels))
-		var lastConnection uint64
 		for {
 			conn, err := helpers.Accept(ctx, listener, func(err error, delay time.Duration) {
 				errLogger.Err(err).
@@ -113,8 +118,7 @@ func (p *Provider) Start() error {
 			tcpConn := conn.(*net.TCPConn)
 			remote := conn.RemoteAddr().(*net.TCPAddr)
 			exporterIP, _ := netip.AddrFromSlice(remote.IP)
-			exporter := netip.AddrPortFrom(exporterIP, uint16(remote.Port))
-			exporterStr := exporter.Addr().Unmap().String()
+			exporterStr := exporterIP.Unmap().String()
 			if p.config.ReceiveBuffer > 0 {
 				if err := tcpConn.SetReadBuffer(int(p.config.ReceiveBuffer)); err != nil {
 					p.r.Warn().
@@ -140,13 +144,17 @@ func (p *Provider) Start() error {
 						Msg("TCP receive buffer size was capped by system limits (check net.core.rmem_max)")
 				}
 			}
-			p.active.Store(true)
-			lastConnection++
-			connection := lastConnection
+			tcpConn.SetLinger(0)
+			if err := tcpConn.SetKeepAlive(true); err != nil {
+				p.r.Err(err).Msg("unable to enable keepalive")
+			} else if err := tcpConn.SetKeepAlivePeriod(time.Minute); err != nil {
+				p.r.Err(err).Msg("unable to set keepalive period")
+			}
+			c := p.newConnection(tcpConn, exporterIP)
 			p.t.Go(func() error {
 				labels := pprof.Labels("goroutine", fmt.Sprintf("bmp-connection-%s", exporterStr))
 				pprof.SetGoroutineLabels(pprof.WithLabels(context.Background(), labels))
-				return p.serveConnection(tcpConn, exporter, connection, exporterStr)
+				return p.serveConnection(c)
 			})
 		}
 	})

@@ -218,7 +218,7 @@ func BenchmarkRIBInsertion(b *testing.B) {
 				inserted := 0
 				tentative := 0
 				for b.Loop() {
-					rib = newRIB(16)
+					rib = newRIB(4)
 					nh := netip.MustParseAddr("::ffff:198.51.100.0")
 					prng1 := rand.New(rand.NewPCG(10, 10))
 					prng2 := make([]*rand.Rand, peers)
@@ -283,7 +283,7 @@ func BenchmarkRIBLookup(b *testing.B) {
 			name := fmt.Sprintf("%d routes, %d peers", routes, peers)
 
 			b.Run(name, func(b *testing.B) {
-				rib := newRIB(16)
+				rib := newRIB(4)
 				nh := netip.MustParseAddr("::ffff:198.51.100.0")
 				prng1 := rand.New(rand.NewPCG(10, 10))
 				prng2 := make([]*rand.Rand, peers)
@@ -313,13 +313,17 @@ func BenchmarkRIBLookup(b *testing.B) {
 				}
 
 				count := 0
-				p := &Provider{rib: rib}
+				p := &Provider{}
+				exporter := netip.MustParseAddr("192.0.2.1")
+				c := &connection{rib: rib}
+				c.ready.Store(true)
+				p.ribs.Store(&ribSet{exporters: map[netip.Addr]*connection{exporter: c}})
 				p.config.CollectASNs = true
 				p.active.Store(true)
 				for b.Loop() {
 					count++
 					ip4 := randomPrefixes[count%len(randomPrefixes)].Prefix.Addr()
-					p.Lookup(b.Context(), ip4, netip.Addr{}, netip.Addr{})
+					p.Lookup(b.Context(), ip4, netip.Addr{}, exporter)
 					rib.LookupRoute(ip4, netip.Addr{})
 				}
 				b.ReportMetric(float64(b.Elapsed())/float64(count), "ns/op")
@@ -336,7 +340,7 @@ func BenchmarkRIBFlush(b *testing.B) {
 			b.Run(name, func(b *testing.B) {
 				for b.Loop() {
 					b.StopTimer()
-					rib := newRIB(16)
+					rib := newRIB(4)
 					nh := netip.MustParseAddr("::ffff:198.51.100.0")
 					prng1 := rand.New(rand.NewPCG(10, 10))
 					prng2 := make([]*rand.Rand, peers)

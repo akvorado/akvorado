@@ -12,7 +12,6 @@ import (
 	"akvorado/common/daemon"
 	"akvorado/common/reporter"
 
-	"github.com/benbjohnson/clock"
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
 )
 
@@ -29,7 +28,6 @@ type LookupResult struct {
 // Dependencies are the dependencies for a provider.
 type Dependencies struct {
 	Daemon daemon.Component
-	Clock  clock.Clock
 }
 
 // Provider is the interface a provider should implement.

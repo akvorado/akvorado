@@ -15,29 +15,25 @@ import (
 	"github.com/osrg/gobgp/v4/pkg/packet/bmp"
 )
 
-// peerKey is the key used to identify a peer
+// peerKey is the key used to identify a peer of a connection
 type peerKey struct {
-	exporter      netip.AddrPort // exporter IP + source port
-	connection    uint64         // unique connection number
-	ip            netip.Addr     // peer IP
-	ptype         uint8          // peer type
-	distinguisher RD             // peer distinguisher
-	asn           uint32         // peer ASN
-	bgpID         uint32         // peer router ID
+	ip            netip.Addr // peer IP
+	ptype         uint8      // peer type
+	distinguisher RD         // peer distinguisher
+	asn           uint32     // peer ASN
+	bgpID         uint32     // peer router ID
 }
 
 // peerInfo contains some information attached to a peer.
 type peerInfo struct {
 	reference          uint32                   // used as a reference in the RIB
-	staleUntil         time.Time                // when to remove because it is stale
+	pendingFamilies    map[bgp.Family]struct{}  // families without End-of-RIB yet
 	marshallingOptions []*bgp.MarshallingOption // decoding option (add-path mostly)
 }
 
 // peerKeyFromBMPPeerHeader computes the peer key from the BMP peer header.
-func peerKeyFromBMPPeerHeader(exporter netip.AddrPort, connection uint64, header *bmp.BMPPeerHeader) peerKey {
+func peerKeyFromBMPPeerHeader(header *bmp.BMPPeerHeader) peerKey {
 	return peerKey{
-		exporter:      exporter,
-		connection:    connection,
 		ip:            header.PeerAddress,
 		ptype:         header.PeerType,
 		distinguisher: RD(header.PeerDistinguisher),
@@ -46,149 +42,114 @@ func peerKeyFromBMPPeerHeader(exporter netip.AddrPort, connection uint64, header
 	}
 }
 
-// scheduleStalePeersRemoval schedule the next time a peer should be
-// removed. This should be called with the lock held.
-func (p *Provider) scheduleStalePeersRemoval() {
-	var next time.Time
-	for _, pinfo := range p.peers {
-		if pinfo.staleUntil.IsZero() {
-			continue
-		}
-		if next.IsZero() || pinfo.staleUntil.Before(next) {
-			next = pinfo.staleUntil
-		}
-	}
-	if next.IsZero() {
-		p.r.Debug().Msg("no stale peer")
-		p.staleTimer.Stop()
-	} else {
-		p.r.Debug().Msgf("next removal for stale peer scheduled on %s", next)
-		p.staleTimer.Reset(p.d.Clock.Until(next))
-	}
-}
-
-// removeStalePeers remove the stale peers.
-func (p *Provider) removeStalePeers() {
-	start := p.d.Clock.Now()
-	p.r.Debug().Msg("remove stale peers")
+// addPeer adds a peer to a connection.
+func (p *Provider) addPeer(c *connection, pkey peerKey) *peerInfo {
+	c.lastPeerReference++
+	pinfo := &peerInfo{reference: c.lastPeerReference}
+	c.peers[pkey] = pinfo
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	for pkey, pinfo := range p.peers {
-		if pinfo.staleUntil.IsZero() || pinfo.staleUntil.After(start) {
-			continue
-		}
-		p.removePeer(pkey, "stale")
-	}
-	p.scheduleStalePeersRemoval()
-}
-
-func (p *Provider) addPeer(pkey peerKey) *peerInfo {
-	p.lastPeerReference++
-	if p.lastPeerReference == 0 {
-		// This is a very unlikely event, but we don't
-		// have anything better. Let's crash (and
-		// hopefully be restarted).
-		p.r.Fatal().Msg("too many peer up events")
-		go p.Stop()
-	}
-	pinfo := &peerInfo{
-		reference: p.lastPeerReference,
-	}
-	p.peers[pkey] = pinfo
+	c.hasPeers = true
+	p.mu.Unlock()
+	p.metrics.peers.WithLabelValues(c.exporterStr).Inc()
 	return pinfo
-}
-
-// removePeer remove a peer (with lock held)
-func (p *Provider) removePeer(pkey peerKey, reason string) {
-	exporterStr := pkey.exporter.Addr().Unmap().String()
-	peerStr := pkey.ip.Unmap().String()
-	p.r.Info().Msgf("remove peer %s for exporter %s (reason: %s)", peerStr, exporterStr, reason)
-	start := p.d.Clock.Now()
-	defer func() {
-		p.metrics.locked.WithLabelValues("peer-removal").Observe(
-			p.d.Clock.Now().Sub(start).Seconds())
-	}()
-	pinfo, ok := p.peers[pkey]
-	if !ok {
-		return
-	}
-	routesRemoved, prefixesRemoved := p.rib.FlushPeer(pinfo.reference)
-	delete(p.peers, pkey)
-	p.metrics.routes.WithLabelValues(exporterStr).Sub(float64(routesRemoved))
-	p.metrics.prefixesRemoved.WithLabelValues(exporterStr).Add(float64(prefixesRemoved))
-	p.metrics.peers.WithLabelValues(exporterStr).Dec()
-	p.metrics.peerRemovalDone.WithLabelValues(exporterStr).Inc()
-}
-
-// markConnectionAsStale marks all peers from a connection as stale.
-func (p *Provider) markConnectionAsStale(connection uint64, until time.Time) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	for pkey, pinfo := range p.peers {
-		if pkey.connection != connection {
-			continue
-		}
-		pinfo.staleUntil = until
-	}
-	p.scheduleStalePeersRemoval()
 }
 
 // handlePeerDownNotification handles a peer-down notification by
 // removing the peer.
-func (p *Provider) handlePeerDownNotification(pkey peerKey) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	_, ok := p.peers[pkey]
+func (p *Provider) handlePeerDownNotification(c *connection, pkey peerKey) {
+	peerStr := pkey.ip.Unmap().String()
+	pinfo, ok := c.peers[pkey]
 	if !ok {
 		p.r.Info().Msgf("received peer down from exporter %s for peer %s, but no peer up",
-			pkey.exporter.Addr().Unmap().String(),
-			pkey.ip.Unmap().String())
+			c.exporterStr, peerStr)
 		return
 	}
-	p.removePeer(pkey, "down")
+	p.r.Info().Msgf("remove peer %s for exporter %s", peerStr, c.exporterStr)
+	start := time.Now()
+	routesRemoved, prefixesRemoved := c.rib.FlushPeer(pinfo.reference)
+	p.metrics.locked.WithLabelValues("peer-removal").Observe(
+		time.Since(start).Seconds())
+	delete(c.peers, pkey)
+	p.metrics.routes.WithLabelValues(c.exporterStr).Sub(float64(routesRemoved))
+	p.metrics.prefixesRemoved.WithLabelValues(c.exporterStr).Add(float64(prefixesRemoved))
+	p.metrics.peers.WithLabelValues(c.exporterStr).Dec()
+	p.metrics.peerRemovalDone.WithLabelValues(c.exporterStr).Inc()
+	p.updateReadiness(c)
+	p.updateFallback(c)
 }
 
-// handleConnectionDown handles a disconnect or a session termination
-// by marking all associated peers as stale.
-func (p *Provider) handleConnectionDown(connection uint64) {
-	until := p.d.Clock.Now().Add(p.config.Keep)
-	p.markConnectionAsStale(connection, until)
+// handleConnectionUp initializes the metrics for a new connection.
+func (p *Provider) handleConnectionUp(c *connection) {
+	// Do not set to 0, the routes of the previous connection may still be there.
+	p.metrics.peers.WithLabelValues(c.exporterStr).Add(0)
+	p.metrics.routes.WithLabelValues(c.exporterStr).Add(0)
+	p.metrics.prefixesAdded.WithLabelValues(c.exporterStr).Add(0)
+	p.metrics.prefixesRemoved.WithLabelValues(c.exporterStr).Add(0)
+	p.metrics.prefixesUpdated.WithLabelValues(c.exporterStr).Add(0)
 }
 
-// handleConnectionUp handles the connection from a new exporter.
-func (p *Provider) handleConnectionUp(exporter netip.AddrPort) {
-	exporterStr := exporter.Addr().Unmap().String()
-	// Do not set to 0, exporterStr may cover several exporters.
-	p.metrics.peers.WithLabelValues(exporterStr).Add(0)
-	p.metrics.routes.WithLabelValues(exporterStr).Add(0)
-	p.metrics.prefixesAdded.WithLabelValues(exporterStr).Add(0)
-	p.metrics.prefixesRemoved.WithLabelValues(exporterStr).Add(0)
-	p.metrics.prefixesUpdated.WithLabelValues(exporterStr).Add(0)
+// expectedFamilies returns the families a peer should send an End-of-RIB for.
+func expectedFamilies(sent, received *bgp.BGPOpen) map[bgp.Family]struct{} {
+	families := func(open *bgp.BGPOpen) map[bgp.Family]struct{} {
+		result := map[bgp.Family]struct{}{}
+		for _, param := range open.OptParams {
+			if param, ok := param.(*bgp.OptionParameterCapability); ok {
+				for _, capability := range param.Capability {
+					if capability, ok := capability.(*bgp.CapMultiProtocol); ok {
+						result[capability.CapValue] = struct{}{}
+					}
+				}
+			}
+		}
+		if len(result) == 0 {
+			result[bgp.RF_IPv4_UC] = struct{}{}
+		}
+		return result
+	}
+	sentFamilies := families(sent)
+	receivedFamilies := families(received)
+	result := map[bgp.Family]struct{}{}
+	// Only the families stored in the RIB
+	for _, family := range []bgp.Family{
+		bgp.RF_IPv4_UC, bgp.RF_IPv6_UC,
+		bgp.RF_IPv4_MPLS, bgp.RF_IPv6_MPLS,
+		bgp.RF_IPv4_VPN, bgp.RF_IPv6_VPN,
+		bgp.RF_EVPN,
+	} {
+		_, isSent := sentFamilies[family]
+		_, isReceived := receivedFamilies[family]
+		if isSent && isReceived {
+			result[family] = struct{}{}
+		}
+	}
+	return result
 }
 
 // handlePeerUpNotification handles a new peer.
-func (p *Provider) handlePeerUpNotification(pkey peerKey, body *bmp.BMPPeerUpNotification) {
+func (p *Provider) handlePeerUpNotification(c *connection, pkey peerKey, body *bmp.BMPPeerUpNotification) {
 	if body.ReceivedOpenMsg == nil || body.SentOpenMsg == nil {
 		return
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-
-	exporterStr := pkey.exporter.Addr().Unmap().String()
+	received, ok := body.ReceivedOpenMsg.Body.(*bgp.BGPOpen)
+	if !ok {
+		return
+	}
+	sent, ok := body.SentOpenMsg.Body.(*bgp.BGPOpen)
+	if !ok {
+		return
+	}
 	peerStr := pkey.ip.Unmap().String()
-	pinfo, ok := p.peers[pkey]
+	pinfo, ok := c.peers[pkey]
 	if ok {
 		p.r.Info().Msgf("received extra peer up from exporter %s for peer %s",
-			exporterStr, peerStr)
+			c.exporterStr, peerStr)
 	} else {
 		// Peer does not exist at all
-		p.metrics.peers.WithLabelValues(exporterStr).Inc()
-		pinfo = p.addPeer(pkey)
+		pinfo = p.addPeer(c, pkey)
 	}
 
 	// Check for ADD-PATH support.
 	receivedAddPath := map[bgp.Family]bgp.BGPAddPathMode{}
-	received, _ := body.ReceivedOpenMsg.Body.(*bgp.BGPOpen)
 	for _, param := range received.OptParams {
 		switch param := param.(type) {
 		case *bgp.OptionParameterCapability:
@@ -202,7 +163,6 @@ func (p *Provider) handlePeerUpNotification(pkey peerKey, body *bmp.BMPPeerUpNot
 			}
 		}
 	}
-	sent, _ := body.SentOpenMsg.Body.(*bgp.BGPOpen)
 	addPathOption := map[bgp.Family]bgp.BGPAddPathMode{}
 	for _, param := range sent.OptParams {
 		switch param := param.(type) {
@@ -224,13 +184,15 @@ func (p *Provider) handlePeerUpNotification(pkey peerKey, body *bmp.BMPPeerUpNot
 		}
 	}
 	pinfo.marshallingOptions = []*bgp.MarshallingOption{{AddPath: addPathOption}}
+	pinfo.pendingFamilies = expectedFamilies(sent, received)
+	p.updateReadiness(c)
 
 	p.r.Debug().
 		Str("addpath", fmt.Sprintf("%s", addPathOption)).
-		Msgf("new peer %s from exporter %s", peerStr, exporterStr)
+		Msgf("new peer %s from exporter %s", peerStr, c.exporterStr)
 }
 
-func (p *Provider) handleRouteMonitoring(pkey peerKey, body *bmp.BMPRouteMonitoring) {
+func (p *Provider) handleRouteMonitoring(c *connection, pkey peerKey, body *bmp.BMPRouteMonitoring) {
 	// We expect to have a BGP update message
 	if body.BGPUpdate == nil || body.BGPUpdate.Body == nil {
 		return
@@ -240,13 +202,21 @@ func (p *Provider) handleRouteMonitoring(pkey peerKey, body *bmp.BMPRouteMonitor
 		return
 	}
 
+	// This should be done before filtering routes.
+	if isEOR, family := update.IsEndOfRib(); isEOR {
+		if pinfo, ok := c.peers[pkey]; ok {
+			delete(pinfo.pendingFamilies, family)
+		}
+		p.updateReadiness(c)
+	}
+
 	// Ignore this peer if this is a L3VPN and it does not have
 	// the right RD.
 	if pkey.ptype == bmp.BMP_PEER_TYPE_L3VPN && !p.isAcceptedRD(pkey.distinguisher) {
 		return
 	}
 
-	exporterStr := pkey.exporter.Addr().Unmap().String()
+	exporterStr := c.exporterStr
 	peerStr := pkey.ip.Unmap().String()
 
 	var nh netip.Addr
@@ -268,8 +238,8 @@ func (p *Provider) handleRouteMonitoring(pkey peerKey, body *bmp.BMPRouteMonitor
 		case *bgp.PathAttributeLargeCommunities:
 			if p.config.CollectCommunities {
 				rta.largeCommunities = make([]bgp.LargeCommunity, len(attr.Values))
-				for idx, c := range attr.Values {
-					rta.largeCommunities[idx] = *c
+				for idx, community := range attr.Values {
+					rta.largeCommunities[idx] = *community
 				}
 			}
 		case *bgp.PathAttributeExtendedCommunities:
@@ -308,17 +278,14 @@ func (p *Provider) handleRouteMonitoring(pkey peerKey, body *bmp.BMPRouteMonitor
 		rta.asPath = nil
 	}
 
-	p.mu.Lock()
-	pinfo, ok := p.peers[pkey]
+	pinfo, ok := c.peers[pkey]
 	if !ok {
 		// We may have missed the peer down notification?
 		p.r.Info().Msgf("received route monitoring from exporter %s for peer %s, but no peer up",
 			exporterStr, peerStr)
-		p.metrics.peers.WithLabelValues(exporterStr).Inc()
-		pinfo = p.addPeer(pkey)
+		pinfo = p.addPeer(c, pkey)
 	}
 	peerRef := pinfo.reference
-	p.mu.Unlock()
 
 	routesAdded := 0
 	routesRemoved := 0
@@ -335,7 +302,7 @@ func (p *Provider) handleRouteMonitoring(pkey peerKey, body *bmp.BMPRouteMonitor
 				continue
 			}
 			pfx := helpers.PrefixTo6(v4UCPrefix.Prefix)
-			added, isNew := p.rib.AddRoute(pfx, rawRoute{
+			added, isNew := c.rib.AddRoute(pfx, rawRoute{
 				peer: peerRef,
 				nlri: nlri{
 					family: bgp.RF_IPv4_UC,
@@ -359,7 +326,7 @@ func (p *Provider) handleRouteMonitoring(pkey peerKey, body *bmp.BMPRouteMonitor
 				continue
 			}
 			pfx := helpers.PrefixTo6(v4UCPrefix.Prefix)
-			removed, prefixRemoved := p.rib.RemoveRoute(pfx, rawRoute{
+			removed, prefixRemoved := c.rib.RemoveRoute(pfx, rawRoute{
 				peer: peerRef,
 				nlri: nlri{
 					family: bgp.RF_IPv4_UC,
@@ -419,7 +386,7 @@ func (p *Provider) handleRouteMonitoring(pkey peerKey, body *bmp.BMPRouteMonitor
 			}
 			switch attr.(type) {
 			case *bgp.PathAttributeMpReachNLRI:
-				added, isNew := p.rib.AddRoute(pfx, rawRoute{
+				added, isNew := c.rib.AddRoute(pfx, rawRoute{
 					peer: peerRef,
 					nlri: nlri{
 						family: family,
@@ -437,7 +404,7 @@ func (p *Provider) handleRouteMonitoring(pkey peerKey, body *bmp.BMPRouteMonitor
 					prefixesUpdated++
 				}
 			case *bgp.PathAttributeMpUnreachNLRI:
-				removed, prefixRemoved := p.rib.RemoveRoute(pfx, rawRoute{
+				removed, prefixRemoved := c.rib.RemoveRoute(pfx, rawRoute{
 					peer: peerRef,
 					nlri: nlri{
 						family: family,
@@ -451,6 +418,10 @@ func (p *Provider) handleRouteMonitoring(pkey peerKey, body *bmp.BMPRouteMonitor
 				}
 			}
 		}
+	}
+
+	if prefixesAdded > 0 || prefixesRemoved > 0 {
+		p.updateFallback(c)
 	}
 
 	p.metrics.routes.WithLabelValues(exporterStr).Add(float64(routesAdded - routesRemoved))
