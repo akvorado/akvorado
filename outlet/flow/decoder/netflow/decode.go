@@ -47,7 +47,9 @@ const juniperPEN = 2636
 
 func (nd *Decoder) decodeNFv5(packet *netflowlegacy.PacketNetFlowV5, ts, sysUptime uint64, options decoder.Options, bf *schema.FlowMessage, finalize decoder.FinalizeFlowFunc) {
 	for _, record := range packet.Records {
-		bf.SamplingRate = uint64(packet.SamplingInterval)
+		// The two upper bits are the sampling mode. 0: no sampling. 1: 1 packet
+		// out of every N. 2: random.
+		bf.SamplingRate = uint64(packet.SamplingInterval & 0x3fff)
 		bf.InIf = uint32(record.Input)
 		bf.OutIf = uint32(record.Output)
 		bf.SrcAddr = decodeIPFromUint32(uint32(record.SrcAddr))

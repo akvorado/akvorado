@@ -41,6 +41,7 @@ cluster member once all the outlets run the new version:
   and the containers
 - 🔒 *console*: escape dimension values in graph tooltips
 - 🩹 *outlet*: fix sampling rate for Cisco IOS XE
+- 🩹 *outlet*: mask sampling mode when decoding NetFlow v5 sampling rate
 - 🩹 *outlet*: do not fail on a missing GeoIP directory when databases are optional
 - 🩹 *outlet*: fix drop of BMP routes when an exporter reconnects from the same port
 - 🩹 *outlet*: fix memory leak when receiving EVPN routes without an IP prefix over BMP

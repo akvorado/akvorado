@@ -658,6 +658,43 @@ func TestDecodeNFv5(t *testing.T) {
 	}
 }
 
+func TestDecodeNFv5SamplingRate(t *testing.T) {
+	cases := []struct {
+		Description string
+		Sampling    uint16
+		Expected    uint64
+	}{
+		{"no mode, no interval", 0, 1},
+		{"no mode, interval", 10, 10},
+		{"mode 1, interval", 1<<14 | 10, 10},
+		{"mode 2, interval", 2<<14 | 10, 10},
+		{"mode 1, no interval", 1 << 14, 1},
+		{"mode 1, maximum interval", 1<<14 | 0x3fff, 0x3fff},
+	}
+	for _, tc := range cases {
+		t.Run(tc.Description, func(t *testing.T) {
+			_, nfdecoder, bf, got, finalize := setup(t, false)
+			data := helpers.ReadPcapL4(t, filepath.Join("testdata", "nfv5.pcap"))
+			// Sampling mode and interval are the last two bytes of the header.
+			binary.BigEndian.PutUint16(data[22:24], tc.Sampling)
+			_, err := nfdecoder.Decode(
+				decoder.RawFlow{Payload: data, Source: netip.MustParseAddr("::ffff:127.0.0.1")},
+				decoder.Options{}, bf, finalize)
+			if err != nil {
+				t.Fatalf("Decode() error:\n%+v", err)
+			}
+			if len(*got) == 0 {
+				t.Fatal("Decode() returned no flows")
+			}
+			for _, flow := range *got {
+				if diff := helpers.Diff(flow.SamplingRate, tc.Expected); diff != "" {
+					t.Fatalf("Decode() sampling rate (-got, +want):\n%s", diff)
+				}
+			}
+		})
+	}
+}
+
 func TestDecodeTimestampFromNetFlowPacket(t *testing.T) {
 	_, nfdecoder, bf, got, finalize := setup(t, false)
 	options := decoder.Options{TimestampSource: pb.RawFlow_TS_NETFLOW_PACKET}
