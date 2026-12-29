@@ -19,7 +19,7 @@ import (
 )
 
 func TestWidgetLastFlow(t *testing.T) {
-	_, h, mockConn, _ := NewMock(t, DefaultConfiguration())
+	_, h, mockConn := NewMock(t, DefaultConfiguration())
 
 	ctrl := gomock.NewController(t)
 	mockRows := mocks.NewMockRows(ctrl)
@@ -99,7 +99,7 @@ LIMIT 1`)).
 }
 
 func TestFlowRate(t *testing.T) {
-	_, h, mockConn, _ := NewMock(t, DefaultConfiguration())
+	_, h, mockConn := NewMock(t, DefaultConfiguration())
 
 	ctrl := gomock.NewController(t)
 	mockRow := mocks.NewMockRow(ctrl)
@@ -121,7 +121,7 @@ func TestFlowRate(t *testing.T) {
 }
 
 func TestWidgetExporters(t *testing.T) {
-	_, h, mockConn, _ := NewMock(t, DefaultConfiguration())
+	_, h, mockConn := NewMock(t, DefaultConfiguration())
 
 	expected := []struct {
 		ExporterName string
@@ -151,7 +151,7 @@ func TestWidgetExporters(t *testing.T) {
 }
 
 func TestWidgetTop(t *testing.T) {
-	_, h, mockConn, _ := NewMock(t, DefaultConfiguration())
+	_, h, mockConn := NewMock(t, DefaultConfiguration())
 
 	gomock.InOrder(
 		// The first query is pinned, the others only differ by the selector and
@@ -159,12 +159,12 @@ func TestWidgetTop(t *testing.T) {
 		mockConn.EXPECT().
 			Select(gomock.Any(), gomock.Any(), sb.SQLMatcher(t, `
 WITH
- (SELECT SUM(Bytes*SamplingRate) FROM flows WHERE TimeReceived BETWEEN toDateTime('1969-12-31 23:55:00', 'UTC') AND toDateTime('1970-01-01 00:00:00', 'UTC') AND InIfBoundary = 'external') AS Total
+ (SELECT SUM(Bytes*SamplingRate) FROM flows WHERE TimeReceived BETWEEN toDateTime('1999-12-31 23:55:00', 'UTC') AND toDateTime('2000-01-01 00:00:00', 'UTC') AND InIfBoundary = 'external') AS Total
 SELECT
  if(empty(concat(dictGetOrDefault('default.protocols', 'name', Proto, '???'), '/', toString(SrcPort))),'Unknown',concat(dictGetOrDefault('default.protocols', 'name', Proto, '???'), '/', toString(SrcPort))) AS Name,
  SUM(Bytes*SamplingRate) / Total * 100 AS Percent
 FROM flows
-WHERE TimeReceived BETWEEN toDateTime('1969-12-31 23:55:00', 'UTC') AND toDateTime('1970-01-01 00:00:00', 'UTC')
+WHERE TimeReceived BETWEEN toDateTime('1999-12-31 23:55:00', 'UTC') AND toDateTime('2000-01-01 00:00:00', 'UTC')
 AND InIfBoundary = 'external'
 GROUP BY Proto, SrcPort
 ORDER BY Percent DESC
@@ -203,7 +203,7 @@ LIMIT 5`)).Return(nil).
 			}),
 	)
 
-	helpers.TestHTTPEndpoints(t, h.LocalAddr(), helpers.HTTPEndpointCases{
+	helpers.TestHTTPEndpointsWithFakeTime(t, h.APIRouter, helpers.HTTPEndpointCases{
 		{
 			URL: "/api/v0/console/widget/top/src-port",
 			JSONOutput: helpers.M{
@@ -263,18 +263,18 @@ LIMIT 5`)).Return(nil).
 func TestWidgetTopFilter(t *testing.T) {
 	config := DefaultConfiguration()
 	config.HomepageTopWidgetsFilter = query.NewFilter("SrcPort != 655")
-	_, h, mockConn, _ := NewMock(t, config)
+	_, h, mockConn := NewMock(t, config)
 
 	gomock.InOrder(
 		mockConn.EXPECT().
 			Select(gomock.Any(), gomock.Any(), sb.SQLMatcher(t, `
 WITH
- (SELECT SUM(Bytes*SamplingRate) FROM flows WHERE TimeReceived BETWEEN toDateTime('1969-12-31 23:55:00', 'UTC') AND toDateTime('1970-01-01 00:00:00', 'UTC') AND SrcPort != 655) AS Total
+ (SELECT SUM(Bytes*SamplingRate) FROM flows WHERE TimeReceived BETWEEN toDateTime('1999-12-31 23:55:00', 'UTC') AND toDateTime('2000-01-01 00:00:00', 'UTC') AND SrcPort != 655) AS Total
 SELECT
  if(empty(concat(toString(SrcAS), ': ', dictGetOrDefault('default.asns', 'name', SrcAS, '???'))),'Unknown',concat(toString(SrcAS), ': ', dictGetOrDefault('default.asns', 'name', SrcAS, '???'))) AS Name,
  SUM(Bytes*SamplingRate) / Total * 100 AS Percent
 FROM flows
-WHERE TimeReceived BETWEEN toDateTime('1969-12-31 23:55:00', 'UTC') AND toDateTime('1970-01-01 00:00:00', 'UTC')
+WHERE TimeReceived BETWEEN toDateTime('1999-12-31 23:55:00', 'UTC') AND toDateTime('2000-01-01 00:00:00', 'UTC')
 AND SrcPort != 655
 GROUP BY SrcAS
 ORDER BY Percent DESC
@@ -283,12 +283,12 @@ LIMIT 5`)).Return(nil).
 		mockConn.EXPECT().
 			Select(gomock.Any(), gomock.Any(), sb.SQLMatcher(t, `
 WITH
- (SELECT SUM(Bytes*SamplingRate) FROM flows WHERE TimeReceived BETWEEN toDateTime('1969-12-31 23:55:00', 'UTC') AND toDateTime('1970-01-01 00:00:00', 'UTC') AND DstPort != 655) AS Total
+ (SELECT SUM(Bytes*SamplingRate) FROM flows WHERE TimeReceived BETWEEN toDateTime('1999-12-31 23:55:00', 'UTC') AND toDateTime('2000-01-01 00:00:00', 'UTC') AND DstPort != 655) AS Total
 SELECT
  if(empty(concat(toString(DstAS), ': ', dictGetOrDefault('default.asns', 'name', DstAS, '???'))),'Unknown',concat(toString(DstAS), ': ', dictGetOrDefault('default.asns', 'name', DstAS, '???'))) AS Name,
  SUM(Bytes*SamplingRate) / Total * 100 AS Percent
 FROM flows
-WHERE TimeReceived BETWEEN toDateTime('1969-12-31 23:55:00', 'UTC') AND toDateTime('1970-01-01 00:00:00', 'UTC')
+WHERE TimeReceived BETWEEN toDateTime('1999-12-31 23:55:00', 'UTC') AND toDateTime('2000-01-01 00:00:00', 'UTC')
 AND DstPort != 655
 GROUP BY DstAS
 ORDER BY Percent DESC
@@ -298,12 +298,12 @@ LIMIT 5`)).Return(nil).
 		mockConn.EXPECT().
 			Select(gomock.Any(), gomock.Any(), sb.SQLMatcher(t, `
 WITH
- (SELECT SUM(Bytes*SamplingRate) FROM flows WHERE TimeReceived BETWEEN toDateTime('1969-12-31 23:55:00', 'UTC') AND toDateTime('1970-01-01 00:00:00', 'UTC') AND SrcPort != 655) AS Total
+ (SELECT SUM(Bytes*SamplingRate) FROM flows WHERE TimeReceived BETWEEN toDateTime('1999-12-31 23:55:00', 'UTC') AND toDateTime('2000-01-01 00:00:00', 'UTC') AND SrcPort != 655) AS Total
 SELECT
  if(empty(dictGetOrDefault('default.protocols', 'name', Proto, '???')),'Unknown',dictGetOrDefault('default.protocols', 'name', Proto, '???')) AS Name,
  SUM(Bytes*SamplingRate) / Total * 100 AS Percent
 FROM flows
-WHERE TimeReceived BETWEEN toDateTime('1969-12-31 23:55:00', 'UTC') AND toDateTime('1970-01-01 00:00:00', 'UTC')
+WHERE TimeReceived BETWEEN toDateTime('1999-12-31 23:55:00', 'UTC') AND toDateTime('2000-01-01 00:00:00', 'UTC')
 AND SrcPort != 655
 GROUP BY Proto
 ORDER BY Percent DESC
@@ -311,7 +311,7 @@ LIMIT 5`)).Return(nil).
 			SetArg(1, []topResult{{"TCP", float64(75)}}),
 	)
 
-	helpers.TestHTTPEndpoints(t, h.LocalAddr(), helpers.HTTPEndpointCases{
+	helpers.TestHTTPEndpointsWithFakeTime(t, h.APIRouter, helpers.HTTPEndpointCases{
 		{
 			URL: "/api/v0/console/widget/top/src-as",
 			JSONOutput: helpers.M{
@@ -340,15 +340,15 @@ func TestWidgetGraph(t *testing.T) {
 			config: DefaultConfiguration(),
 			query: `
 SELECT
- toStartOfInterval(TimeReceived + INTERVAL 144 second, INTERVAL 432 second) - INTERVAL 144 second AS Time,
+ toStartOfInterval(TimeReceived + INTERVAL 432 second, INTERVAL 432 second) - INTERVAL 432 second AS Time,
  SUM(Bytes*SamplingRate*8/432)/1000/1000/1000 AS Gbps
 FROM flows
-WHERE TimeReceived BETWEEN toDateTime('2009-11-10 23:00:00', 'UTC') AND toDateTime('2009-11-11 23:00:00', 'UTC')
+WHERE TimeReceived BETWEEN toDateTime('1999-12-31 00:00:00', 'UTC') AND toDateTime('2000-01-01 00:00:00', 'UTC')
 AND InIfBoundary = 'external'
 GROUP BY Time
 ORDER BY Time WITH FILL
- FROM toDateTime('2009-11-10 23:00:00', 'UTC')
- TO toDateTime('2009-11-11 23:00:00', 'UTC') + INTERVAL 1 second
+ FROM toDateTime('1999-12-31 00:00:00', 'UTC')
+ TO toDateTime('2000-01-01 00:00:00', 'UTC') + INTERVAL 1 second
  STEP 432`,
 		},
 		{
@@ -359,15 +359,15 @@ ORDER BY Time WITH FILL
 			}(),
 			query: `
 SELECT
- toStartOfInterval(TimeReceived + INTERVAL 144 second, INTERVAL 432 second) - INTERVAL 144 second AS Time,
+ toStartOfInterval(TimeReceived + INTERVAL 432 second, INTERVAL 432 second) - INTERVAL 432 second AS Time,
  SUM(Bytes*SamplingRate*8/432)/1000/1000/1000 AS Gbps
 FROM flows
-WHERE TimeReceived BETWEEN toDateTime('2009-11-10 23:00:00', 'UTC') AND toDateTime('2009-11-11 23:00:00', 'UTC')
+WHERE TimeReceived BETWEEN toDateTime('1999-12-31 00:00:00', 'UTC') AND toDateTime('2000-01-01 00:00:00', 'UTC')
 
 GROUP BY Time
 ORDER BY Time WITH FILL
- FROM toDateTime('2009-11-10 23:00:00', 'UTC')
- TO toDateTime('2009-11-11 23:00:00', 'UTC') + INTERVAL 1 second
+ FROM toDateTime('1999-12-31 00:00:00', 'UTC')
+ TO toDateTime('2000-01-01 00:00:00', 'UTC') + INTERVAL 1 second
  STEP 432`,
 		},
 		{
@@ -378,15 +378,15 @@ ORDER BY Time WITH FILL
 			}(),
 			query: `
 SELECT
- toStartOfInterval(TimeReceived + INTERVAL 144 second, INTERVAL 432 second) - INTERVAL 144 second AS Time,
+ toStartOfInterval(TimeReceived + INTERVAL 432 second, INTERVAL 432 second) - INTERVAL 432 second AS Time,
  SUM(Bytes*SamplingRate*8/432)/1000/1000/1000 AS Gbps
 FROM flows
-WHERE TimeReceived BETWEEN toDateTime('2009-11-10 23:00:00', 'UTC') AND toDateTime('2009-11-11 23:00:00', 'UTC')
+WHERE TimeReceived BETWEEN toDateTime('1999-12-31 00:00:00', 'UTC') AND toDateTime('2000-01-01 00:00:00', 'UTC')
 AND OutIfBoundary = 'external'
 GROUP BY Time
 ORDER BY Time WITH FILL
- FROM toDateTime('2009-11-10 23:00:00', 'UTC')
- TO toDateTime('2009-11-11 23:00:00', 'UTC') + INTERVAL 1 second
+ FROM toDateTime('1999-12-31 00:00:00', 'UTC')
+ TO toDateTime('2000-01-01 00:00:00', 'UTC') + INTERVAL 1 second
  STEP 432`,
 		},
 		{
@@ -398,23 +398,42 @@ ORDER BY Time WITH FILL
 			}(),
 			query: `
 SELECT
- toStartOfInterval(TimeReceived + INTERVAL 144 second, INTERVAL 432 second) - INTERVAL 144 second AS Time,
+ toStartOfInterval(TimeReceived + INTERVAL 432 second, INTERVAL 432 second) - INTERVAL 432 second AS Time,
  SUM(Bytes*SamplingRate*8/432)/1000/1000/1000 AS Gbps
 FROM flows
-WHERE TimeReceived BETWEEN toDateTime('2009-11-10 23:00:00', 'UTC') AND toDateTime('2009-11-11 23:00:00', 'UTC')
+WHERE TimeReceived BETWEEN toDateTime('1999-12-31 00:00:00', 'UTC') AND toDateTime('2000-01-01 00:00:00', 'UTC')
 AND InIfDescription != '{{ hello }}'
 GROUP BY Time
 ORDER BY Time WITH FILL
- FROM toDateTime('2009-11-10 23:00:00', 'UTC')
- TO toDateTime('2009-11-11 23:00:00', 'UTC') + INTERVAL 1 second
+ FROM toDateTime('1999-12-31 00:00:00', 'UTC')
+ TO toDateTime('2000-01-01 00:00:00', 'UTC') + INTERVAL 1 second
  STEP 432`,
+		},
+		{
+			// The start is not a multiple of the interval.
+			config: func() Configuration {
+				c := DefaultConfiguration()
+				c.HomepageGraphTimeRange = 7 * time.Hour
+				return c
+			}(),
+			query: `
+SELECT
+ toStartOfInterval(TimeReceived + INTERVAL 72 second, INTERVAL 126 second) - INTERVAL 72 second AS Time,
+ SUM(Bytes*SamplingRate*8/126)/1000/1000/1000 AS Gbps
+FROM flows
+WHERE TimeReceived BETWEEN toDateTime('1999-12-31 17:00:00', 'UTC') AND toDateTime('2000-01-01 00:00:00', 'UTC')
+AND InIfBoundary = 'external'
+GROUP BY Time
+ORDER BY Time WITH FILL
+ FROM toDateTime('1999-12-31 17:00:00', 'UTC')
+ TO toDateTime('2000-01-01 00:00:00', 'UTC') + INTERVAL 1 second
+ STEP 126`,
 		},
 	}
 	for _, tcase := range testcases {
-		_, h, mockConn, mockClock := NewMock(t, tcase.config)
+		_, h, mockConn := NewMock(t, tcase.config)
 
-		base := time.Date(2009, time.November, 10, 23, 0, 0, 0, time.UTC)
-		mockClock.Set(base.Add(24 * time.Hour))
+		base := time.Date(1999, time.December, 31, 0, 0, 0, 0, time.UTC)
 		expected := []struct {
 			Time time.Time `json:"t"`
 			Gbps float64   `json:"gbps"`
@@ -431,17 +450,17 @@ ORDER BY Time WITH FILL
 			SetArg(1, expected).
 			Return(nil)
 
-		helpers.TestHTTPEndpoints(t, h.LocalAddr(), helpers.HTTPEndpointCases{
+		helpers.TestHTTPEndpointsWithFakeTime(t, h.APIRouter, helpers.HTTPEndpointCases{
 			{
 				URL: "/api/v0/console/widget/graph",
 				JSONOutput: helpers.M{
 					"data": []helpers.M{
-						{"t": "2009-11-10T23:00:00Z", "gbps": 25.3},
-						{"t": "2009-11-10T23:01:00Z", "gbps": 27.8},
-						{"t": "2009-11-10T23:02:00Z", "gbps": 26.4},
-						{"t": "2009-11-10T23:03:00Z", "gbps": 29.2},
-						{"t": "2009-11-10T23:04:00Z", "gbps": 0},
-						{"t": "2009-11-10T23:05:00Z", "gbps": 24.7},
+						{"t": "1999-12-31T00:00:00Z", "gbps": 25.3},
+						{"t": "1999-12-31T00:01:00Z", "gbps": 27.8},
+						{"t": "1999-12-31T00:02:00Z", "gbps": 26.4},
+						{"t": "1999-12-31T00:03:00Z", "gbps": 29.2},
+						{"t": "1999-12-31T00:04:00Z", "gbps": 0},
+						{"t": "1999-12-31T00:05:00Z", "gbps": 24.7},
 					},
 				},
 			},

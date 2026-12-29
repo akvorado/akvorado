@@ -915,7 +915,7 @@ ORDER BY time WITH FILL
 }
 
 func TestGraphLineHandler(t *testing.T) {
-	_, h, mockConn, _ := NewMock(t, DefaultConfiguration())
+	_, h, mockConn := NewMock(t, DefaultConfiguration())
 	base := time.Date(2009, time.November, 10, 23, 0, 0, 0, time.UTC)
 
 	t.Run("sort by avg", func(t *testing.T) {
@@ -1850,8 +1850,7 @@ func TestGraphLineHandler(t *testing.T) {
 }
 
 func TestGetTableInterval(t *testing.T) {
-	_, h, _, mockClock := NewMock(t, DefaultConfiguration())
-	mockClock.Set(time.Date(2022, 4, 12, 15, 45, 10, 0, time.UTC))
+	_, h, _ := NewMock(t, DefaultConfiguration())
 	helpers.TestHTTPEndpoints(t, h.LocalAddr(), helpers.HTTPEndpointCases{
 		{
 			Description: "simple query",

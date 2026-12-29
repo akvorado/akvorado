@@ -22,7 +22,7 @@ func TestServeAssets(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			conf := DefaultConfiguration()
 			conf.ServeLiveFS = live
-			_, h, _, _ := NewMock(t, conf)
+			_, h, _ := NewMock(t, conf)
 
 			helpers.TestHTTPEndpoints(t, h.LocalAddr(), helpers.HTTPEndpointCases{
 				{
@@ -57,7 +57,7 @@ func TestServeAssets(t *testing.T) {
 func TestServeAssetsWithURLPrefix(t *testing.T) {
 	conf := DefaultConfiguration()
 	conf.URLPrefix = "/akvorado/"
-	_, h, _, _ := NewMock(t, conf)
+	_, h, _ := NewMock(t, conf)
 
 	helpers.TestHTTPEndpoints(t, h.LocalAddr(), helpers.HTTPEndpointCases{
 		{
@@ -97,7 +97,7 @@ func TestURLPrefixNormalisation(t *testing.T) {
 		t.Run(tc.input, func(t *testing.T) {
 			conf := DefaultConfiguration()
 			conf.URLPrefix = tc.input
-			_, h, _, _ := NewMock(t, conf)
+			_, h, _ := NewMock(t, conf)
 
 			helpers.TestHTTPEndpoints(t, h.LocalAddr(), helpers.HTTPEndpointCases{
 				{

@@ -13,7 +13,7 @@ import (
 )
 
 func TestRefreshFlowsTables(t *testing.T) {
-	c, _, mockConn, _ := NewMock(t, DefaultConfiguration())
+	c, _, mockConn := NewMock(t, DefaultConfiguration())
 	mockConn.EXPECT().
 		Select(gomock.Any(), gomock.Any(), `
 SELECT name
@@ -271,7 +271,7 @@ func TestResolve(t *testing.T) {
 		},
 	}
 
-	c, _, _, _ := NewMock(t, DefaultConfiguration())
+	c, _, _ := NewMock(t, DefaultConfiguration())
 	for _, tc := range cases {
 		t.Run(tc.Description, func(t *testing.T) {
 			ctx := contextWithFlowsTables(t.Context(), tc.Tables)
@@ -457,7 +457,7 @@ func TestComputeBestTableAndInterval(t *testing.T) {
 		},
 	}
 
-	c, _, _, _ := NewMock(t, DefaultConfiguration())
+	c, _, _ := NewMock(t, DefaultConfiguration())
 	for _, tc := range cases {
 		t.Run(tc.Description, func(t *testing.T) {
 			ctx := contextWithFlowsTables(t.Context(), tc.Tables)
@@ -515,7 +515,7 @@ func TestMinimumInterval(t *testing.T) {
 		t.Run(tc.Description, func(t *testing.T) {
 			config := DefaultConfiguration()
 			config.MinimumInterval = tc.MinimumInterval
-			c, _, _, _ := NewMock(t, config)
+			c, _, _ := NewMock(t, config)
 			ctx := contextWithFlowsTables(t.Context(), tables)
 			start := time.Date(2022, 4, 10, 15, 45, 10, 0, time.UTC)
 			r := c.resolve(ctx, inputContext{

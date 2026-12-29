@@ -70,7 +70,7 @@ func TestSourceSelect(t *testing.T) {
 }
 
 func TestGraphReverseHandler(t *testing.T) {
-	_, h, _, _ := NewMock(t, DefaultConfiguration())
+	_, h, _ := NewMock(t, DefaultConfiguration())
 	helpers.TestHTTPEndpoints(t, h.LocalAddr(), helpers.HTTPEndpointCases{
 		{
 			Description: "dimensions and filter",

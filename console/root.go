@@ -15,7 +15,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/benbjohnson/clock"
 	"gopkg.in/tomb.v2"
 
 	"akvorado/common/clickhousedb"
@@ -53,7 +52,6 @@ type Dependencies struct {
 	Daemon       daemon.Component
 	HTTP         *httpserver.Component
 	ClickHouseDB *clickhousedb.Component
-	Clock        clock.Clock
 	Auth         *authentication.Component
 	Database     *database.Component
 	Schema       *schema.Component
@@ -61,9 +59,6 @@ type Dependencies struct {
 
 // New creates a new console component.
 func New(r *reporter.Reporter, config Configuration, dependencies Dependencies) (*Component, error) {
-	if dependencies.Clock == nil {
-		dependencies.Clock = clock.New()
-	}
 	if err := query.Columns(config.DefaultVisualizeOptions.Dimensions).Validate(dependencies.Schema); err != nil {
 		return nil, err
 	}

@@ -213,7 +213,7 @@ func (c *Component) widgetTopHandlerFunc(w http.ResponseWriter, req *http.Reques
 		groupby = []sb.Expr{selector}
 	}
 
-	now := c.d.Clock.Now()
+	now := time.Now()
 	start, end := now.Add(-5*time.Minute), now
 	r := c.resolve(req.Context(), inputContext{
 		Start:             start,
@@ -252,7 +252,7 @@ func (c *Component) widgetTopHandlerFunc(w http.ResponseWriter, req *http.Reques
 
 func (c *Component) widgetGraphHandlerFunc(w http.ResponseWriter, req *http.Request) {
 	ctx := c.t.Context(req.Context())
-	now := c.d.Clock.Now()
+	now := time.Now()
 	start, end := now.Add(-c.config.HomepageGraphTimeRange), now
 	r := c.resolve(req.Context(), inputContext{
 		Start:             start,

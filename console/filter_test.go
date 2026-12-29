@@ -15,7 +15,7 @@ import (
 )
 
 func TestFilterHandlers(t *testing.T) {
-	_, h, mockConn, _ := NewMock(t, DefaultConfiguration())
+	_, h, mockConn := NewMock(t, DefaultConfiguration())
 
 	mockConn.EXPECT().
 		Select(gomock.Any(), gomock.Any(), sb.SQLMatcher(t, `
@@ -510,7 +510,7 @@ UNION DISTINCT
 }
 
 func TestFilterHandlersMore(t *testing.T) {
-	c, h, mockConn, _ := NewMock(t, DefaultConfiguration())
+	c, h, mockConn := NewMock(t, DefaultConfiguration())
 	c.d.Schema = schema.NewMock(t).EnableAllColumns()
 
 	mockConn.EXPECT().
@@ -622,7 +622,7 @@ LIMIT 20`)).
 }
 
 func TestFilterHandlersCustomDict(t *testing.T) {
-	c, h, mockConn, _ := NewMock(t, DefaultConfiguration())
+	c, h, mockConn := NewMock(t, DefaultConfiguration())
 
 	mockConn.EXPECT().
 		Select(gomock.Any(), gomock.Any(), sb.SQLMatcher(t, `
@@ -738,7 +738,7 @@ LIMIT 20`)).
 }
 
 func TestFilterRowHandler(t *testing.T) {
-	_, h, _, _ := NewMock(t, DefaultConfiguration())
+	_, h, _ := NewMock(t, DefaultConfiguration())
 	helpers.TestHTTPEndpoints(t, h.LocalAddr(), helpers.HTTPEndpointCases{
 		{
 			Description: "include",

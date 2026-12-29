@@ -6,8 +6,6 @@ package console
 import (
 	"testing"
 
-	"github.com/benbjohnson/clock"
-
 	"akvorado/common/clickhousedb"
 	"akvorado/common/daemon"
 	"akvorado/common/helpers"
@@ -41,7 +39,6 @@ func TestHomepageGraphFilter(t *testing.T) {
 				Daemon:       daemon.NewMock(t),
 				HTTP:         httpserver.NewMock(t, r),
 				ClickHouseDB: ch,
-				Clock:        clock.NewMock(),
 				Auth:         authentication.NewMock(t, r),
 				Database:     database.NewMock(t, r, database.DefaultConfiguration()),
 				Schema:       schema.NewMock(t),
@@ -77,7 +74,6 @@ func TestHomepageTopWidgetsFilter(t *testing.T) {
 				Daemon:       daemon.NewMock(t),
 				HTTP:         httpserver.NewMock(t, r),
 				ClickHouseDB: ch,
-				Clock:        clock.NewMock(),
 				Auth:         authentication.NewMock(t, r),
 				Database:     database.NewMock(t, r, database.DefaultConfiguration()),
 				Schema:       schema.NewMock(t),
@@ -94,7 +90,7 @@ func TestHomepageTopWidgetsFilter(t *testing.T) {
 
 func TestConfigHandler(t *testing.T) {
 	config := DefaultConfiguration()
-	_, h, _, _ := NewMock(t, config)
+	_, h, _ := NewMock(t, config)
 	helpers.TestHTTPEndpoints(t, h.LocalAddr(), helpers.HTTPEndpointCases{
 		{
 			URL: "/api/v0/console/configuration",

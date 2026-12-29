@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/benbjohnson/clock"
 	"github.com/google/go-cmp/cmp"
 
 	"akvorado/common/clickhousedb"
@@ -53,7 +52,6 @@ func newTestComponent(t *testing.T, r *reporter.Reporter, ch *clickhousedb.Compo
 		Daemon:       daemon.NewMock(t),
 		HTTP:         h,
 		ClickHouseDB: ch,
-		Clock:        clock.NewMock(),
 		Auth:         authentication.NewMock(t, r),
 		Database:     database.NewMock(t, r, database.DefaultConfiguration()),
 		Schema:       schema.NewMock(t),
@@ -427,7 +425,6 @@ func TestAuthorizationRuleValidate(t *testing.T) {
 				Daemon:       daemon.NewMock(t),
 				HTTP:         httpserver.NewMock(t, r),
 				ClickHouseDB: ch,
-				Clock:        clock.NewMock(),
 				Auth:         authentication.NewMock(t, r),
 				Database:     database.NewMock(t, r, database.DefaultConfiguration()),
 				Schema:       schema.NewMock(t),

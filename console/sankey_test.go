@@ -281,7 +281,7 @@ ORDER BY xps DESC)`,
 }
 
 func TestSankeyHandlerNoDimension(t *testing.T) {
-	_, h, _, _ := NewMock(t, DefaultConfiguration())
+	_, h, _ := NewMock(t, DefaultConfiguration())
 	helpers.TestHTTPEndpoints(t, h.LocalAddr(), helpers.HTTPEndpointCases{
 		{
 			Description: "no dimension",
@@ -302,7 +302,7 @@ func TestSankeyHandlerNoDimension(t *testing.T) {
 }
 
 func TestSankeyHandler(t *testing.T) {
-	_, h, mockConn, _ := NewMock(t, DefaultConfiguration())
+	_, h, mockConn := NewMock(t, DefaultConfiguration())
 
 	expectedSQL := []struct {
 		Axis       uint8    `ch:"axis"`
@@ -528,7 +528,7 @@ func TestSankeyHandler(t *testing.T) {
 }
 
 func TestSankeyHandlerBidirectional(t *testing.T) {
-	_, h, mockConn, _ := NewMock(t, DefaultConfiguration())
+	_, h, mockConn := NewMock(t, DefaultConfiguration())
 
 	expectedSQL := []struct {
 		Axis       uint8    `ch:"axis"`

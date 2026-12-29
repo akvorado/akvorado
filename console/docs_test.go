@@ -68,7 +68,7 @@ func TestServeDocs(t *testing.T) {
 			t.Run(fmt.Sprintf("%s-%s", name, tc.Path), func(t *testing.T) {
 				conf := DefaultConfiguration()
 				conf.ServeLiveFS = live
-				_, h, _, _ := NewMock(t, conf)
+				_, h, _ := NewMock(t, conf)
 
 				resp, err := fetchDoc(t, h.LocalAddr(), tc.Path, "application/json")
 				if err != nil {
@@ -92,7 +92,7 @@ func TestServeDocs(t *testing.T) {
 
 func TestDocsSections(t *testing.T) {
 	conf := DefaultConfiguration()
-	_, h, _, _ := NewMock(t, conf)
+	_, h, _ := NewMock(t, conf)
 
 	resp, err := fetchDoc(t, h.LocalAddr(), "intro", "application/json")
 	if err != nil {
@@ -195,7 +195,7 @@ func TestServeAPIDocsMediaTypes(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			conf := DefaultConfiguration()
-			_, h, _, _ := NewMock(t, conf)
+			_, h, _ := NewMock(t, conf)
 
 			resp, err := fetchDoc(t, h.LocalAddr(), tc.Path, tc.Accept)
 			if err != nil {
@@ -271,7 +271,7 @@ func TestServeSPADocs(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			conf := DefaultConfiguration()
-			_, h, _, _ := NewMock(t, conf)
+			_, h, _ := NewMock(t, conf)
 
 			resp, err := fetchPage(t, h.LocalAddr(), tc.Path, tc.Accept)
 			if err != nil {
@@ -304,7 +304,7 @@ func TestServeDocsIndex(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			conf := DefaultConfiguration()
 			conf.ServeLiveFS = live
-			_, h, _, _ := NewMock(t, conf)
+			_, h, _ := NewMock(t, conf)
 
 			resp, err := fetchPage(t, h.LocalAddr(), "/docs", "text/markdown")
 			if err != nil {
@@ -341,7 +341,7 @@ func TestServeDocsIndex(t *testing.T) {
 func TestServeDocsIndexWithURLPrefix(t *testing.T) {
 	conf := DefaultConfiguration()
 	conf.URLPrefix = "/akvorado"
-	_, h, _, _ := NewMock(t, conf)
+	_, h, _ := NewMock(t, conf)
 
 	resp, err := fetchPage(t, h.LocalAddr(), "/docs", "text/markdown")
 	if err != nil {
@@ -357,7 +357,7 @@ func TestServeDocsIndexWithURLPrefix(t *testing.T) {
 }
 
 func TestServeLLMsTxt(t *testing.T) {
-	_, h, _, _ := NewMock(t, DefaultConfiguration())
+	_, h, _ := NewMock(t, DefaultConfiguration())
 
 	helpers.TestHTTPEndpoints(t, h.LocalAddr(), helpers.HTTPEndpointCases{
 		{
@@ -385,7 +385,7 @@ func TestServeImages(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			conf := DefaultConfiguration()
 			conf.ServeLiveFS = live
-			_, h, _, _ := NewMock(t, conf)
+			_, h, _ := NewMock(t, conf)
 
 			resp, err := http.Get(fmt.Sprintf("http://%s/assets/docs/design.svg",
 				h.LocalAddr()))
