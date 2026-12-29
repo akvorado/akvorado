@@ -10,14 +10,14 @@ import (
 	"akvorado/common/helpers"
 )
 
-// TestMeasureMemory checks the tree is accounted for. The runtime only samples
-// one allocation every 512 kB by default, therefore the tree has to be large
-// enough to be seen at all: the few prefixes used by the other tests would be
-// missed entirely and the result would be 0.
+// TestMeasureMemory checks the tree is accounted for.
 func TestMeasureMemory(t *testing.T) {
-	if runtime.MemProfileRate == 0 {
-		t.Skip("allocation profiling is disabled")
-	}
+	// By default, the runtime samples one allocation every 512 kB. This is not
+	// precise enough for a tree of a few megabytes.
+	oldRate := runtime.MemProfileRate
+	runtime.MemProfileRate = 64 * 1024
+	defer func() { runtime.MemProfileRate = oldRate }()
+
 	c := newTestComponent(t, 100_000, 1_000)
 	c.rebuild()
 
@@ -28,7 +28,7 @@ func TestMeasureMemory(t *testing.T) {
 
 	got := measureMemory()
 	prefixes := c.networks.Load().size
-	// The tree takes around 100 bytes per prefix. The estimation is coarse, only
+	// The tree takes around 50 bytes per prefix. The estimation is coarse, only
 	// check it is in the right ballpark and not empty.
 	if got < int64(prefixes)*10 {
 		t.Fatalf("measureMemory() = %d for %d prefixes, expected much more",
