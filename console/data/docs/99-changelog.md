@@ -38,12 +38,17 @@ routes were recorded into a single RIB. With many exporters, its performance was
 not optimal. Instead, we use one RIB per exporter and fall back to the RIB
 with most prefixes if no RIB is present for a given exporter. A user can still
 use one BMP feed for everyone, or one feed for each exporter, or a mix of both.
+
+Another breaking change is that only one BMP session is allowed from a given
+source address. Also, routes are only used once complete: on start, flow
+processing is paused until then, for 1 minute at most by default (see
+`initial-delay`). This also improves the correctness of the data returned
+(notably when one exporter has a more specific route than another one).
+
 The memory usage increases as routes are not shared between exporters anymore.
-This also improves the correctness of the data returned (notably when one
-exporter has a more specific route than another one). Another breaking change is
-that only one BMP session is allowed from a given source address. Also, routes
-are only used once complete: on start, flow processing is paused until then, for
-1 minute at most by default (see `initial-delay`).
+The number of shards is reduced from 16 to 4 to counterbalance that. With a
+single exporter, you can get the previous performance by configuring back the
+number of shards to 16.
 
 - 💥 *outlet*: move custom dictionaries from ClickHouse to the outlet
 - 💥 *outlet*: per-exporter RIBs for BMP routes (with a fallback to the RIB with most prefixes)
