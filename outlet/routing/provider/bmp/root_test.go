@@ -1413,7 +1413,7 @@ func TestBMP(t *testing.T) {
 		}
 
 		// Connect to BMP. We get 4 peers and 17 routes.
-		conn := connect(nil)
+		conn := connect(&net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 		check("0", "4", "17")
 
 		// Close the connection. The peers stay.
