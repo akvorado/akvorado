@@ -325,6 +325,12 @@ For the BMP provider, the following keys are accepted:
 
 - `listen` specifies the IP address and port to listen for incoming connections
   (default port is 10179).
+- `proxy-protocol` tells if a proxy in front of Akvorado provides the address of
+  the exporter with the [PROXY protocol][] (version 1 or 2). With `auto` (the
+  default), it is used when present. With `enabled`, it is mandatory and must
+  contain the address of the exporter. With `disabled`, it is not accepted. With
+  `auto` and `enabled`, any host able to connect can choose the address of the
+  exporter.
 - `rds` is a list of route distinguishers to accept. Use 0 to accept routes
   without a route distinguisher.
 - `rts` is a list of route targets to accept. Only BGP updates carrying a
@@ -361,7 +367,10 @@ For the BMP provider, the following keys are accepted:
 An exporter is identified by its IP address, which should be the same for flows
 and BMP. Only one BMP connection is accepted for each exporter: a new connection
 replaces the previous one. Routes are not shared between exporters: the memory
-usage depends on the total number of routes.
+usage depends on the total number of routes. When BMP connections go through a
+proxy, enable the PROXY protocol on it.
+
+[PROXY protocol]: https://www.haproxy.org/download/3.5/doc/proxy-protocol.txt
 
 If you do not need AS paths and communities, you can disable them to save memory
 and disk space in ClickHouse.

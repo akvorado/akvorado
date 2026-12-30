@@ -13,9 +13,9 @@ import (
 	"runtime/pprof"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
+	"golang.org/x/sys/unix"
 	"gopkg.in/tomb.v2"
 
 	"akvorado/common/helpers"
@@ -117,8 +117,7 @@ func (p *Provider) Start() error {
 			}
 			tcpConn := conn.(*net.TCPConn)
 			remote := conn.RemoteAddr().(*net.TCPAddr)
-			exporterIP, _ := netip.AddrFromSlice(remote.IP)
-			exporterStr := exporterIP.Unmap().String()
+			remoteIP, _ := netip.AddrFromSlice(remote.IP)
 			if p.config.ReceiveBuffer > 0 {
 				if err := tcpConn.SetReadBuffer(int(p.config.ReceiveBuffer)); err != nil {
 					p.r.Warn().
@@ -128,14 +127,13 @@ func (p *Provider) Start() error {
 				}
 			}
 			// Verify the buffer size was actually set correctly
+			var actualSize int
 			if syscallConn, err := tcpConn.SyscallConn(); err == nil {
-				var actualSize int
 				syscallConn.Control(func(fd uintptr) {
-					if val, err := syscall.GetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_RCVBUF); err == nil {
+					if val, err := unix.GetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_RCVBUF); err == nil {
 						actualSize = val
 					}
 				})
-				p.metrics.bufferSize.WithLabelValues(exporterStr).Set(float64(actualSize))
 				if p.config.ReceiveBuffer > 0 && actualSize < int(p.config.ReceiveBuffer) {
 					p.r.Warn().
 						Str("listen", p.config.Listen).
@@ -150,8 +148,23 @@ func (p *Provider) Start() error {
 			} else if err := tcpConn.SetKeepAlivePeriod(time.Minute); err != nil {
 				p.r.Err(err).Msg("unable to set keepalive period")
 			}
-			c := p.newConnection(tcpConn, exporterIP)
 			p.t.Go(func() error {
+				stop := context.AfterFunc(ctx, func() { tcpConn.Close() })
+				exporterIP, version, err := readProxyHeader(tcpConn, remoteIP, p.config.ProxyProtocol)
+				stop()
+				if err != nil {
+					tcpConn.Close()
+					if p.t.Alive() {
+						remoteStr := remoteIP.Unmap().String()
+						errLogger.Err(err).Str("remote", remoteStr).Msg("cannot get exporter address from proxy")
+						p.metrics.errors.WithLabelValues(remoteStr, "invalid PROXY header").Inc()
+					}
+					return nil
+				}
+				c := p.newConnection(tcpConn, exporterIP)
+				exporterStr := c.exporterStr
+				p.metrics.proxyConnections.WithLabelValues(exporterStr, version).Inc()
+				p.metrics.bufferSize.WithLabelValues(exporterStr).Set(float64(actualSize))
 				labels := pprof.Labels("goroutine", fmt.Sprintf("bmp-connection-%s", exporterStr))
 				pprof.SetGoroutineLabels(pprof.WithLabels(context.Background(), labels))
 				return p.serveConnection(c)

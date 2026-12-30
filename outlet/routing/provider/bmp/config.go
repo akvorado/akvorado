@@ -10,10 +10,25 @@ import (
 	"akvorado/outlet/routing/provider"
 )
 
+// ProxyProtocol tells when to expect a PROXY header on BMP connections.
+type ProxyProtocol int
+
+const (
+	// ProxyProtocolAuto accepts connections with or without a PROXY header.
+	ProxyProtocolAuto ProxyProtocol = iota
+	// ProxyProtocolDisabled does not look for a PROXY header.
+	ProxyProtocolDisabled
+	// ProxyProtocolEnabled requires a PROXY header with the address of the exporter.
+	ProxyProtocolEnabled
+)
+
 // Configuration describes the configuration for the BMP server.
 type Configuration struct {
 	// Listen tells on which port the BMP server should listen to.
 	Listen string `validate:"listen"`
+	// ProxyProtocol tells if the address of the exporter is provided by a proxy
+	// with the PROXY protocol.
+	ProxyProtocol ProxyProtocol
 	// RDs list the RDs to keep. If none are specified, all received routes are
 	// processed. 0 matches an absence of RD.
 	RDs []RD
@@ -52,6 +67,7 @@ type Configuration struct {
 func DefaultConfiguration() provider.Configuration {
 	return Configuration{
 		Listen:             ":10179",
+		ProxyProtocol:      ProxyProtocolAuto,
 		CollectASNs:        true,
 		CollectASPaths:     true,
 		CollectCommunities: true,

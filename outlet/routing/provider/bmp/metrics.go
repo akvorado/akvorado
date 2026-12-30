@@ -8,6 +8,7 @@ import "akvorado/common/reporter"
 type metrics struct {
 	openedConnections   *reporter.CounterVec
 	closedConnections   *reporter.CounterVec
+	proxyConnections    *reporter.CounterVec
 	peers               *reporter.GaugeVec
 	routes              *reporter.GaugeVec
 	bufferSize          *reporter.GaugeVec
@@ -41,6 +42,13 @@ func (p *Provider) initMetrics() {
 			Help: "Number of closed connections.",
 		},
 		[]string{"exporter"},
+	)
+	p.metrics.proxyConnections = p.r.CounterVec(
+		reporter.CounterOpts{
+			Name: "proxy_connections_total",
+			Help: "Number of opened connections by version of the PROXY protocol.",
+		},
+		[]string{"exporter", "version"},
 	)
 	p.metrics.peers = p.r.GaugeVec(
 		reporter.GaugeOpts{

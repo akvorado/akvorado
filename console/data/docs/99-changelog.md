@@ -55,6 +55,8 @@ number of shards to 16.
 - ✨ *outlet*: SNMP and gNMI metadata providers skip exporters they are not
   configured for when they are not the last provider, unless configured with
   `::/0`. Static provider behavior is unchanged.
+- ✨ *outlet*: support the PROXY protocol for BMP connections (detected by
+  default, see `proxy-protocol`)
 - ✨ *docker*: add Grafana dashboards for Akvorado, Kafka, ClickHouse, the host,
   and the containers
 - 🔒 *console*: escape dimension values in graph tooltips
