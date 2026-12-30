@@ -39,6 +39,7 @@ GENERATED_GO = \
 	common/remotedatasource/parsertype_enumer.go \
 	common/remotedatasource/paginationtype_enumer.go \
 	outlet/clickhouse/serverselectionalgorithm_enumer.go \
+	outlet/routing/provider/bmp/proxyprotocol_enumer.go \
 	demoexporter/flows/matchdirection_enumer.go
 GENERATED_TEST_GO = \
 	common/clickhousedb/mocks/mock_driver.go
@@ -166,6 +167,9 @@ common/remotedatasource/paginationtype_enumer.go: common/remotedatasource/config
 outlet/clickhouse/serverselectionalgorithm_enumer.go: outlet/clickhouse/config.go
 	$(call log,generate enums for ServerSelectionAlgorithm…)
 	$Q $(ENUMER) -type=ServerSelectionAlgorithm -text -transform=kebab -trimprefix=ServerSelection outlet/clickhouse/config.go
+outlet/routing/provider/bmp/proxyprotocol_enumer.go: outlet/routing/provider/bmp/config.go
+	$(call log,generate enums for ProxyProtocol…)
+	$Q $(ENUMER) -type=ProxyProtocol -text -transform=kebab -trimprefix=ProxyProtocol outlet/routing/provider/bmp/config.go
 demoexporter/flows/matchdirection_enumer.go: demoexporter/flows/config.go
 	$(call log,generate enums for MatchDirection…)
 	$Q $(ENUMER) -type=MatchDirection -text -transform=kebab -trimprefix=MatchDirection demoexporter/flows/config.go

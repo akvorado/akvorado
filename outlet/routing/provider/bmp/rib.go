@@ -79,8 +79,8 @@ type ribShard struct {
 	generations        []generation       // generation per local prefix index, bumped on free
 }
 
-// rib represents the RIB. The prefix tree uses an atomic pointer for lock-free
-// read. Writers should take take the mutex.
+// rib represents the RIB of a connection. The prefix tree uses an atomic pointer
+// for lock-free read. Writers should take the mutex.
 type rib struct {
 	treeMu sync.Mutex                            // serializes tree writers
 	tree   atomic.Pointer[bart.Table[prefixRef]] // global prefix indices, RCU-published
@@ -541,6 +541,22 @@ func (r *rib) LookupRoute(ip, preferredNH netip.Addr) (routeAttributes, nextHop,
 	return rs.rtas.Get(selectedRoute.attributes),
 		rs.nextHops.Get(selectedRoute.nextHop),
 		selectedRoute.prefixLen, true
+}
+
+// size returns the number of prefixes in the RIB.
+func (r *rib) size() int {
+	return r.tree.Load().Size()
+}
+
+// countRoutes returns the number of routes in the RIB.
+func (r *rib) countRoutes() int {
+	count := 0
+	for _, rs := range r.shards {
+		rs.mu.RLock()
+		count += len(rs.routes)
+		rs.mu.RUnlock()
+	}
+	return count
 }
 
 // newRIB initializes a new RIB with the specified number of shards.

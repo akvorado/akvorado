@@ -4,9 +4,11 @@
 package bmp
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/netip"
 	"os"
@@ -24,6 +26,20 @@ import (
 	"github.com/osrg/gobgp/v4/pkg/packet/bmp"
 )
 
+// pipeConn is a side of a pipe with the same error as a TCP connection when
+// reading after Close().
+type pipeConn struct {
+	net.Conn
+}
+
+func (c pipeConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	if errors.Is(err, io.ErrClosedPipe) {
+		err = net.ErrClosed
+	}
+	return n, err
+}
+
 func TestBMP(t *testing.T) {
 	dial := func(t *testing.T, c *Provider) net.Conn {
 		t.Helper()
@@ -35,6 +51,31 @@ func TestBMP(t *testing.T) {
 			conn.Close()
 		})
 		return conn
+	}
+	// In a synctest bubble, time does not advance with real sockets.
+	startWithoutListener := func(t *testing.T, p *Provider) {
+		t.Helper()
+		p.t.Go(func() error {
+			<-p.t.Dying()
+			return nil
+		})
+		t.Cleanup(func() {
+			if err := p.Stop(); err != nil {
+				t.Errorf("Stop() error:\n%+v", err)
+			}
+		})
+	}
+	dialPipe := func(t *testing.T, p *Provider) net.Conn {
+		t.Helper()
+		server, client := net.Pipe()
+		c := p.newConnection(pipeConn{server}, netip.MustParseAddr("127.0.0.1"))
+		p.t.Go(func() error {
+			return p.serveConnection(c)
+		})
+		t.Cleanup(func() {
+			client.Close()
+		})
+		return client
 	}
 	send := func(t *testing.T, conn net.Conn, pcap string) {
 		t.Helper()
@@ -68,40 +109,41 @@ func TestBMP(t *testing.T) {
 	}
 	dumpRIB := func(t *testing.T, c *Provider) map[netip.Addr][]string {
 		t.Helper()
-		c.mu.RLock()
-		defer c.mu.RUnlock()
 		result := map[netip.Addr][]string{}
-		for prefix, ref := range c.rib.tree.Load().All() {
-			prefixIdx := ref.idx
-			rs := c.rib.shards[prefixIdx.shardIdx()]
-			rs.mu.RLock()
-			for route := range rs.iterateRoutesForPrefixIndex(prefixIdx) {
-				nlriRef := rs.nlris.Get(route.nlri)
-				nh := rs.nextHops.Get(route.nextHop)
-				attrs := rs.rtas.Get(route.attributes)
-				var peer netip.Addr
-				for pkey, pinfo := range c.peers {
-					if pinfo.reference == route.peer {
-						peer = pkey.ip
-						break
+		for _, conn := range c.ribs.Load().exporters {
+			r := conn.rib
+			for prefix, ref := range r.tree.Load().All() {
+				prefixIdx := ref.idx
+				rs := r.shards[prefixIdx.shardIdx()]
+				rs.mu.RLock()
+				for route := range rs.iterateRoutesForPrefixIndex(prefixIdx) {
+					nlriRef := rs.nlris.Get(route.nlri)
+					nh := rs.nextHops.Get(route.nextHop)
+					attrs := rs.rtas.Get(route.attributes)
+					var peer netip.Addr
+					for pkey, pinfo := range conn.peers {
+						if pinfo.reference == route.peer {
+							peer = pkey.ip
+							break
+						}
 					}
+					if _, ok := result[peer.Unmap()]; !ok {
+						result[peer.Unmap()] = []string{}
+					}
+					prefix = helpers.UnmapPrefix(prefix)
+					peer = peer.Unmap()
+					result[peer] = append(result[peer],
+						fmt.Sprintf("[%s] %s via %s %s/%d %d %v %v %v",
+							nlriRef.family,
+							prefix, netip.Addr(nh).Unmap(),
+							nlriRef.rd,
+							nlriRef.path,
+							attrs.asn, attrs.asPath,
+							attrs.communities, attrs.largeCommunities))
+					slices.Sort(result[peer])
 				}
-				if _, ok := result[peer.Unmap()]; !ok {
-					result[peer.Unmap()] = []string{}
-				}
-				prefix = helpers.UnmapPrefix(prefix)
-				peer = peer.Unmap()
-				result[peer] = append(result[peer],
-					fmt.Sprintf("[%s] %s via %s %s/%d %d %v %v %v",
-						nlriRef.family,
-						prefix, netip.Addr(nh).Unmap(),
-						nlriRef.rd,
-						nlriRef.path,
-						attrs.asn, attrs.asPath,
-						attrs.communities, attrs.largeCommunities))
-				slices.Sort(result[peer])
+				rs.mu.RUnlock()
 			}
-			rs.mu.RUnlock()
 		}
 		return result
 	}
@@ -109,11 +151,11 @@ func TestBMP(t *testing.T) {
 	// The pcap files are extracted from BMP session from a Juniper vMX. See:
 	// https://github.com/vincentbernat/network-lab/tree/master/lab-juniper-vmx-bmp
 
-	t.Run("init, terminate", func(t *testing.T) {
+	runBubble(t, "init, terminate", func(t *testing.T) {
 		r := reporter.NewMock(t)
-		p, mockClock := NewMock(t, r, DefaultConfiguration())
-		helpers.StartStop(t, p)
-		conn := dial(t, p)
+		p := NewMock(t, r, DefaultConfiguration())
+		startWithoutListener(t, p)
+		conn := dialPipe(t, p)
 
 		// Init+EOR
 		send(t, conn, "bmp-init.pcap")
@@ -164,7 +206,7 @@ func TestBMP(t *testing.T) {
 			time.Sleep(5 * time.Millisecond)
 		}
 
-		mockClock.Add(2 * time.Hour)
+		time.Sleep(2 * time.Hour)
 		expectedMetrics = map[string]string{
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "1",
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
@@ -188,7 +230,7 @@ func TestBMP(t *testing.T) {
 	for _, length := range []uint32{0, 5, maxBMPMessageSize + 1, 0xffffffff} {
 		t.Run(fmt.Sprintf("invalid length %d", length), func(t *testing.T) {
 			r := reporter.NewMock(t)
-			p, _ := NewMock(t, r, DefaultConfiguration())
+			p := NewMock(t, r, DefaultConfiguration())
 			helpers.StartStop(t, p)
 			conn := dial(t, p)
 
@@ -219,7 +261,7 @@ func TestBMP(t *testing.T) {
 
 	t.Run("init, peers up, eor", func(t *testing.T) {
 		r := reporter.NewMock(t)
-		p, _ := NewMock(t, r, DefaultConfiguration())
+		p := NewMock(t, r, DefaultConfiguration())
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -237,6 +279,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "4",
 			`routes{exporter="127.0.0.1"}`:                                                "0",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "0",
@@ -249,7 +292,7 @@ func TestBMP(t *testing.T) {
 	t.Run("init, peers up, eor, reach NLRI", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
-		p, _ := NewMock(t, r, config)
+		p := NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -269,6 +312,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "4",
 			`routes{exporter="127.0.0.1"}`:                                                "18",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "11",
@@ -314,7 +358,7 @@ func TestBMP(t *testing.T) {
 	t.Run("init, no peers up, eor, reach NLRI", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
-		p, _ := NewMock(t, r, config)
+		p := NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -332,6 +376,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "3",
 			`routes{exporter="127.0.0.1"}`:                                                "17",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "10",
@@ -344,7 +389,7 @@ func TestBMP(t *testing.T) {
 	t.Run("init, no peers up, eor, reach NLRI, peers up", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
-		c, _ := NewMock(t, r, config)
+		c := NewMock(t, r, config)
 		helpers.StartStop(t, c)
 		conn := dial(t, c)
 
@@ -363,6 +408,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "4",
 			`routes{exporter="127.0.0.1"}`:                                                "17",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "10",
@@ -375,7 +421,7 @@ func TestBMP(t *testing.T) {
 	t.Run("init, peers up, eor, reach NLRI, 1 peer down", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
-		p, _ := NewMock(t, r, config)
+		p := NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -395,6 +441,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "3",
 			`routes{exporter="127.0.0.1"}`:                                                "14",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "10",
@@ -435,7 +482,7 @@ func TestBMP(t *testing.T) {
 		config := DefaultConfiguration()
 		configP := config.(Configuration)
 		configP.RDs = []RD{MustParseRD("65017:104")}
-		p, _ := NewMock(t, r, configP)
+		p := NewMock(t, r, configP)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -454,6 +501,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "4",
 			`routes{exporter="127.0.0.1"}`:                                                "1",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "1",
@@ -478,7 +526,7 @@ func TestBMP(t *testing.T) {
 		config := DefaultConfiguration()
 		configP := config.(Configuration)
 		configP.RDs = []RD{MustParseRD("0:0")}
-		p, _ := NewMock(t, r, configP)
+		p := NewMock(t, r, configP)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -497,6 +545,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "4",
 			`routes{exporter="127.0.0.1"}`:                                                "10",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "8",
@@ -534,7 +583,7 @@ func TestBMP(t *testing.T) {
 		config := DefaultConfiguration()
 		configP := config.(Configuration)
 		configP.RTs = []RT{MustParseRT("65017:101")}
-		p, _ := NewMock(t, r, configP)
+		p := NewMock(t, r, configP)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -568,7 +617,7 @@ func TestBMP(t *testing.T) {
 		config := DefaultConfiguration()
 		configP := config.(Configuration)
 		configP.RTs = []RT{MustParseRT("65017:103")}
-		p, _ := NewMock(t, r, configP)
+		p := NewMock(t, r, configP)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -601,7 +650,7 @@ func TestBMP(t *testing.T) {
 		config := DefaultConfiguration()
 		configP := config.(Configuration)
 		configP.RTs = []RT{MustParseRT("1:1")}
-		p, _ := NewMock(t, r, configP)
+		p := NewMock(t, r, configP)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -621,7 +670,7 @@ func TestBMP(t *testing.T) {
 		configP := config.(Configuration)
 		configP.RDs = []RD{MustParseRD("65017:104")}
 		configP.RTs = []RT{MustParseRT("65017:103")}
-		p, _ := NewMock(t, r, configP)
+		p := NewMock(t, r, configP)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -653,7 +702,7 @@ func TestBMP(t *testing.T) {
 		config := DefaultConfiguration()
 		configP := config.(Configuration)
 		configP.RTs = []RT{MustParseRT("0")}
-		p, _ := NewMock(t, r, configP)
+		p := NewMock(t, r, configP)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -698,7 +747,7 @@ func TestBMP(t *testing.T) {
 		config := DefaultConfiguration()
 		configP := config.(Configuration)
 		configP.RDs = []RD{MustParseRD("0:0")}
-		p, _ := NewMock(t, r, configP)
+		p := NewMock(t, r, configP)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -718,6 +767,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "4",
 			`routes{exporter="127.0.0.1"}`:                                                "0",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "8",
@@ -736,7 +786,7 @@ func TestBMP(t *testing.T) {
 	t.Run("init, l3vpn peer", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
-		p, _ := NewMock(t, r, config)
+		p := NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -753,6 +803,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "1",
 			`routes{exporter="127.0.0.1"}`:                                                "2",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "2",
@@ -776,7 +827,7 @@ func TestBMP(t *testing.T) {
 	t.Run("init, loc-rib peer", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
-		p, _ := NewMock(t, r, config)
+		p := NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -792,6 +843,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "1",
 			`routes{exporter="127.0.0.1"}`:                                                "5",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "4",
@@ -837,7 +889,7 @@ func TestBMP(t *testing.T) {
 		config := DefaultConfiguration()
 		configP := config.(Configuration)
 		configP.RDs = []RD{MustParseRD("65500:108")}
-		c, _ := NewMock(t, r, configP)
+		c := NewMock(t, r, configP)
 		helpers.StartStop(t, c)
 		conn := dial(t, c)
 
@@ -854,7 +906,7 @@ func TestBMP(t *testing.T) {
 		config := DefaultConfiguration()
 		configP := config.(Configuration)
 		configP.RDs = []RD{MustParseRD("65500:110")}
-		p, _ := NewMock(t, r, configP)
+		p := NewMock(t, r, configP)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -872,7 +924,7 @@ func TestBMP(t *testing.T) {
 		configP := config.(Configuration)
 		configP.CollectCommunities = false
 		configP.CollectASPaths = false
-		c, _ := NewMock(t, r, configP)
+		c := NewMock(t, r, configP)
 		helpers.StartStop(t, c)
 		conn := dial(t, c)
 
@@ -901,7 +953,7 @@ func TestBMP(t *testing.T) {
 		configP := config.(Configuration)
 		configP.CollectASNs = false
 		configP.CollectCommunities = false
-		p, _ := NewMock(t, r, configP)
+		p := NewMock(t, r, configP)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -927,7 +979,7 @@ func TestBMP(t *testing.T) {
 	t.Run("init, peers up, eor, unreach", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
-		p, _ := NewMock(t, r, config)
+		p := NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -946,6 +998,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "4",
 			`routes{exporter="127.0.0.1"}`:                                                "0",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "0",
@@ -962,7 +1015,7 @@ func TestBMP(t *testing.T) {
 		configP.CollectASNs = false
 		configP.CollectASPaths = false
 		configP.CollectCommunities = false
-		p, _ := NewMock(t, r, configP)
+		p := NewMock(t, r, configP)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -983,6 +1036,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "4",
 			`routes{exporter="127.0.0.1"}`:                                                "1",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "10",
@@ -1006,7 +1060,7 @@ func TestBMP(t *testing.T) {
 	t.Run("init, peers up, eor, reach×2, unreach", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
-		p, _ := NewMock(t, r, config)
+		p := NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -1027,6 +1081,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "4",
 			`routes{exporter="127.0.0.1"}`:                                                "1",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "10",
@@ -1042,7 +1097,7 @@ func TestBMP(t *testing.T) {
 		configP := config.(Configuration)
 		configP.CollectASPaths = false
 		configP.CollectCommunities = false
-		p, _ := NewMock(t, r, configP)
+		p := NewMock(t, r, configP)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -1061,6 +1116,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "4",
 			`routes{exporter="127.0.0.1"}`:                                                "17",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "10",
@@ -1100,15 +1156,15 @@ func TestBMP(t *testing.T) {
 		}
 	})
 
-	t.Run("init, l3vpn peer, connection down", func(t *testing.T) {
+	runBubble(t, "init, l3vpn peer, connection down", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
 		configP := config.(Configuration)
 		configP.CollectASPaths = false
 		configP.CollectCommunities = false
-		p, mockClock := NewMock(t, r, configP)
-		helpers.StartStop(t, p)
-		conn := dial(t, p)
+		p := NewMock(t, r, configP)
+		startWithoutListener(t, p)
+		conn := dialPipe(t, p)
 
 		send(t, conn, "bmp-init.pcap")
 		send(t, conn, "bmp-l3vpn.pcap")
@@ -1143,7 +1199,7 @@ func TestBMP(t *testing.T) {
 			t.Errorf("RIB (-got, +want):\n%s", diff)
 		}
 
-		mockClock.Add(2 * time.Hour)
+		time.Sleep(2 * time.Hour)
 		expectedMetrics = map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "1",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1174,7 +1230,7 @@ func TestBMP(t *testing.T) {
 	t.Run("init, l3vpn peer, unknown family, reach", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
-		p, _ := NewMock(t, r, config)
+		p := NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -1193,6 +1249,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "1",
 			`routes{exporter="127.0.0.1"}`:                                                "2",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "2",
@@ -1217,7 +1274,7 @@ func TestBMP(t *testing.T) {
 	t.Run("init, l3vpn peer, unhandled family, reach", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
-		p, _ := NewMock(t, r, config)
+		p := NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -1235,6 +1292,7 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "1",
+			`proxy_connections_total{exporter="127.0.0.1",version="none"}`:                "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "2",
 			`routes{exporter="127.0.0.1"}`:                                                "2",
 			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "2",
@@ -1245,25 +1303,25 @@ func TestBMP(t *testing.T) {
 		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 	})
 
-	t.Run("init, l3vpn peer, init, l3vpn peer, connection down, terminate", func(t *testing.T) {
+	runBubble(t, "init, l3vpn peer, replaced by another connection, terminate", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
 		configP := config.(Configuration)
 		configP.CollectASPaths = false
 		configP.CollectCommunities = false
-		p, mockClock := NewMock(t, r, configP)
-		helpers.StartStop(t, p)
+		p := NewMock(t, r, configP)
+		startWithoutListener(t, p)
 
-		conn1 := dial(t, p)
+		conn1 := dialPipe(t, p)
 		send(t, conn1, "bmp-init.pcap")
 		send(t, conn1, "bmp-l3vpn.pcap")
-		conn2 := dial(t, p)
+		waitForMetrics(t, r, map[string]string{
+			`routes{exporter="127.0.0.1"}`:                                           "2",
+			`received_messages_total{exporter="127.0.0.1",type="statistics-report"}`: "1",
+		}, "routes", "received_messages_total{exporter=\"127.0.0.1\",type=\"statistics-report\"}")
+		conn2 := dialPipe(t, p)
 		send(t, conn2, "bmp-init.pcap")
 		send(t, conn2, "bmp-l3vpn.pcap")
-		waitForMetrics(t, r, map[string]string{
-			`prefixes_updated_total{exporter="127.0.0.1"}`: "2",
-		}, "prefixes_updated_total")
-		conn1.Close()
 		expectedMetrics := map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "2",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1275,19 +1333,18 @@ func TestBMP(t *testing.T) {
 			`received_messages_total{exporter="127.0.0.1",type="unknown"}`:                "0",
 			`opened_connections_total{exporter="127.0.0.1"}`:                              "2",
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "1",
-			`peers{exporter="127.0.0.1"}`:                                                 "2",
-			`routes{exporter="127.0.0.1"}`:                                                "4",
-			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "2",
-			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
-			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "2",
+			`peers{exporter="127.0.0.1"}`:                                                 "1",
+			`removed_peers_total{exporter="127.0.0.1"}`:                                   "1",
+			`routes{exporter="127.0.0.1"}`:                                                "2",
+			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "4",
+			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "2",
+			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 		}
 		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
 
 		expectedRIB := map[netip.Addr][]string{
 			netip.MustParseAddr("192.0.2.9"): {
 				"[ipv4-unicast] 192.0.2.8/31 via 192.0.2.9 65500:108/0 65019 [] [] []",
-				"[ipv4-unicast] 192.0.2.8/31 via 192.0.2.9 65500:108/0 65019 [] [] []",
-				"[ipv4-unicast] 198.51.100.0/29 via 192.0.2.9 65500:108/0 64476 [] [] []",
 				"[ipv4-unicast] 198.51.100.0/29 via 192.0.2.9 65500:108/0 64476 [] [] []",
 			},
 		}
@@ -1296,7 +1353,7 @@ func TestBMP(t *testing.T) {
 			t.Errorf("RIB (-got, +want):\n%s", diff)
 		}
 
-		mockClock.Add(2 * time.Hour)
+		time.Sleep(2 * time.Hour)
 		expectedMetrics = map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "2",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1310,9 +1367,9 @@ func TestBMP(t *testing.T) {
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "1",
 			`peers{exporter="127.0.0.1"}`:                                                 "1",
 			`routes{exporter="127.0.0.1"}`:                                                "2",
-			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "2",
-			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
-			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "2",
+			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "4",
+			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "2",
+			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 			`removed_peers_total{exporter="127.0.0.1"}`:                                   "1",
 		}
 		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
@@ -1342,9 +1399,9 @@ func TestBMP(t *testing.T) {
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "2",
 			`peers{exporter="127.0.0.1"}`:                                                 "1",
 			`routes{exporter="127.0.0.1"}`:                                                "2",
-			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "2",
-			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "0",
-			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "2",
+			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "4",
+			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "2",
+			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 			`removed_peers_total{exporter="127.0.0.1"}`:                                   "1",
 		}
 		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
@@ -1353,7 +1410,7 @@ func TestBMP(t *testing.T) {
 			t.Errorf("RIB (-got, +want):\n%s", diff)
 		}
 
-		mockClock.Add(2 * time.Hour)
+		time.Sleep(2 * time.Hour)
 		expectedMetrics = map[string]string{
 			`received_messages_total{exporter="127.0.0.1",type="initiation"}`:             "2",
 			`received_messages_total{exporter="127.0.0.1",type="peer-down-notification"}`: "0",
@@ -1367,9 +1424,9 @@ func TestBMP(t *testing.T) {
 			`closed_connections_total{exporter="127.0.0.1"}`:                              "2",
 			`peers{exporter="127.0.0.1"}`:                                                 "0",
 			`routes{exporter="127.0.0.1"}`:                                                "0",
-			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "2",
-			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "2",
-			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "2",
+			`prefixes_added_total{exporter="127.0.0.1"}`:                                  "4",
+			`prefixes_removed_total{exporter="127.0.0.1"}`:                                "4",
+			`prefixes_updated_total{exporter="127.0.0.1"}`:                                "0",
 			`removed_peers_total{exporter="127.0.0.1"}`:                                   "2",
 		}
 		waitForMetrics(t, r, expectedMetrics, "-locked_duration", "-buffer_size", "-message_queue")
@@ -1380,23 +1437,14 @@ func TestBMP(t *testing.T) {
 		}
 	})
 
-	t.Run("reconnection from the same port", func(t *testing.T) {
+	runBubble(t, "reconnection", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration().(Configuration)
-		p, mockClock := NewMock(t, r, config)
-		helpers.StartStop(t, p)
-		connect := func(sourceAddr net.Addr) net.Conn {
+		p := NewMock(t, r, config)
+		startWithoutListener(t, p)
+		connect := func() net.Conn {
 			t.Helper()
-			dialer := net.Dialer{LocalAddr: sourceAddr}
-			conn, err := dialer.DialContext(t.Context(), "tcp", p.LocalAddr().String())
-			if err != nil {
-				t.Fatalf("Dial() error:\n%+v", err)
-			}
-			t.Cleanup(func() {
-				conn.Close()
-			})
-			// Without this, the port cannot be reused immediately.
-			conn.(*net.TCPConn).SetLinger(0)
+			conn := dialPipe(t, p)
 			send(t, conn, "bmp-init.pcap")
 			send(t, conn, "bmp-peers-up.pcap")
 			send(t, conn, "bmp-eor.pcap")
@@ -1413,7 +1461,7 @@ func TestBMP(t *testing.T) {
 		}
 
 		// Connect to BMP. We get 4 peers and 17 routes.
-		conn := connect(nil)
+		conn := connect()
 		check("0", "4", "17")
 
 		// Close the connection. The peers stay.
@@ -1421,24 +1469,73 @@ func TestBMP(t *testing.T) {
 		check("1", "4", "17")
 
 		// Move the clock forward a bit. The peers stay.
-		mockClock.Add(config.Keep / 2)
+		time.Sleep(config.Keep / 2)
 		check("1", "4", "17")
 
-		// Reconnect from the same source port, we have 4 new peers.
-		connect(conn.LocalAddr())
+		// Reconnect, we have 4 new peers.
+		connect()
 		check("1", "8", "34")
 
-		// Move the clock forward a bit. The 4 old peers are removed.
-		mockClock.Add(config.Keep)
+		// Once the new routes are ready, the 4 old peers are removed.
+		time.Sleep(readyDelay)
+		check("1", "4", "17")
+
+		// The new peers stay.
+		time.Sleep(config.Keep)
 		check("1", "4", "17")
 	})
 
-	t.Run("lookup", func(t *testing.T) {
+	t.Run("ignore connections without initiation", func(t *testing.T) {
 		r := reporter.NewMock(t)
-		config := DefaultConfiguration()
-		p, _ := NewMock(t, r, config)
+		p := NewMock(t, r, DefaultConfiguration())
 		helpers.StartStop(t, p)
+		waitForConnections := func(opened, closed string) {
+			t.Helper()
+			waitForMetrics(t, r, map[string]string{
+				`opened_connections_total{exporter="127.0.0.1"}`: opened,
+				`closed_connections_total{exporter="127.0.0.1"}`: closed,
+			}, "opened_connections_total", "closed_connections_total")
+		}
+		checkLookup := func(expected bool) {
+			t.Helper()
+			canceled, cancel := context.WithCancel(t.Context())
+			cancel()
+			ctx := &waitContext{Context: canceled}
+			p.Lookup(ctx, netip.MustParseAddr("2001:db8:1::10"), netip.Addr{}, netip.MustParseAddr("192.0.2.77"))
+			if diff := helpers.Diff(ctx.waited, expected); diff != "" {
+				t.Errorf("Lookup() waited (-got, +want):\n%s", diff)
+			}
+		}
+
+		// Lookups are not blocked while the connection is up or after.
 		conn := dial(t, p)
+		if _, err := conn.Write([]byte{3, 0, 0, 0, 16, bmp.BMP_MSG_INITIATION}); err != nil {
+			t.Fatalf("Write() error:\n%+v", err)
+		}
+		waitForConnections("1", "0")
+		checkLookup(false)
+		conn.Close()
+		waitForConnections("1", "1")
+		checkLookup(false)
+
+		// A working connection is not closed.
+		conn = dial(t, p)
+		send(t, conn, "bmp-init.pcap")
+		send(t, conn, "bmp-peers-up.pcap")
+		waitForMetrics(t, r, map[string]string{`peers{exporter="127.0.0.1"}`: "4"}, "peers")
+		checkLookup(true)
+		dial(t, p).Close()
+		waitForConnections("3", "2")
+		send(t, conn, "bmp-reach.pcap")
+		waitForMetrics(t, r, map[string]string{`routes{exporter="127.0.0.1"}`: "17"}, "routes")
+	})
+
+	runBubble(t, "lookup", func(t *testing.T) {
+		r := reporter.NewMock(t)
+		config := DefaultConfiguration().(Configuration)
+		p := NewMock(t, r, config)
+		startWithoutListener(t, p)
+		conn := dialPipe(t, p)
 
 		send(t, conn, "bmp-init.pcap")
 		send(t, conn, "bmp-peers-up.pcap")
@@ -1450,6 +1547,8 @@ func TestBMP(t *testing.T) {
 			`prefixes_removed_total{exporter="127.0.0.1"}`: "0",
 			`prefixes_updated_total{exporter="127.0.0.1"}`: "7",
 		}, "routes", "prefixes_")
+		// All End-of-RIB are received.
+		time.Sleep(readyDelay)
 
 		lookup, _ := p.Lookup(t.Context(),
 			netip.MustParseAddr("2001:db8:1::10"),
@@ -1459,7 +1558,7 @@ func TestBMP(t *testing.T) {
 		}
 
 		// Add another prefix
-		p.rib.AddRoute(netip.MustParsePrefix("2001:db8:1::/64"), rawRoute{
+		p.lookupRIB(t.Context(), netip.MustParseAddr("127.0.0.1")).AddRoute(netip.MustParsePrefix("2001:db8:1::/64"), rawRoute{
 			peer:       1,
 			nlri:       nlri{family: bgp.RF_IPv4_UC},
 			nextHop:    nextHop(netip.MustParseAddr("2001:db8::a")),
@@ -1484,7 +1583,7 @@ func TestBMP(t *testing.T) {
 	t.Run("populate", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
-		p, _ := NewMock(t, r, config)
+		p := NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		p.PopulateRIB(t)
 
@@ -1505,7 +1604,7 @@ func TestBMP(t *testing.T) {
 	t.Run("LPM test", func(t *testing.T) {
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration()
-		p, _ := NewMock(t, r, config)
+		p := NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		p.PopulateRIB(t)
 
@@ -1543,7 +1642,7 @@ func TestBMP(t *testing.T) {
 		// Without
 		r := reporter.NewMock(t)
 		config := DefaultConfiguration().(Configuration)
-		p, _ := NewMock(t, r, config)
+		p := NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		conn := dial(t, p)
 
@@ -1554,7 +1653,7 @@ func TestBMP(t *testing.T) {
 		r = reporter.NewMock(t)
 		config = DefaultConfiguration().(Configuration)
 		config.ReceiveBuffer = 100_000_000
-		p, _ = NewMock(t, r, config)
+		p = NewMock(t, r, config)
 		helpers.StartStop(t, p)
 		conn = dial(t, p)
 
@@ -1569,22 +1668,22 @@ func TestBMP(t *testing.T) {
 
 func TestPeerRemovalLockedDuration(t *testing.T) {
 	r := reporter.NewMock(t)
-	p, mockClock := NewMock(t, r, DefaultConfiguration())
+	p := NewMock(t, r, DefaultConfiguration())
 	p.PopulateRIB(t)
 
+	c := p.ribs.Load().exporters[netip.MustParseAddr("127.0.0.1")]
+	pkey := peerKey{ip: netip.MustParseAddr("::ffff:203.0.113.5")}
+	p.addPeer(c, pkey)
+
 	// Shards are locked in order: holding the last one blocks the flush.
-	first := p.rib.shards[0]
-	last := p.rib.shards[len(p.rib.shards)-1]
+	first := c.rib.shards[0]
+	last := c.rib.shards[len(c.rib.shards)-1]
 	last.mu.Lock()
 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		p.mu.Lock()
-		defer p.mu.Unlock()
-		for pkey := range p.peers {
-			p.removePeer(pkey, "test")
-		}
+		p.handlePeerDownNotification(c, pkey)
 	}()
 
 	// Wait for the flush to start.
@@ -1596,31 +1695,31 @@ func TestPeerRemovalLockedDuration(t *testing.T) {
 		}
 		first.mu.Unlock()
 	}
-	mockClock.Add(5 * time.Second)
+	time.Sleep(50 * time.Millisecond)
 	last.mu.Unlock()
 	<-done
 	if !started {
-		t.Fatal("removePeer() did not start to flush the peer")
+		t.Fatal("handlePeerDownNotification() did not start to flush the peer")
 	}
 
 	gotMetrics := r.GetMetrics("akvorado_outlet_routing_provider_bmp_",
 		"locked_duration_seconds_sum", "locked_duration_seconds_count")
-	expectedMetrics := map[string]string{
-		`locked_duration_seconds_sum{reason="peer-removal"}`:   "5",
-		`locked_duration_seconds_count{reason="peer-removal"}`: "1",
+	if diff := helpers.Diff(gotMetrics[`locked_duration_seconds_count{reason="peer-removal"}`], "1"); diff != "" {
+		t.Errorf("Number of peer removals (-got, +want):\n%s", diff)
 	}
-	if diff := helpers.Diff(gotMetrics, expectedMetrics); diff != "" {
-		t.Errorf("Metrics (-got, +want):\n%s", diff)
+	sum := gotMetrics[`locked_duration_seconds_sum{reason="peer-removal"}`]
+	if duration, err := strconv.ParseFloat(sum, 64); err != nil || duration < 0.05 {
+		t.Errorf("Locked duration is %q, expected at least 0.05", sum)
 	}
 }
 
 func TestEVPNWithoutPrefix(t *testing.T) {
 	r := reporter.NewMock(t)
-	p, _ := NewMock(t, r, DefaultConfiguration())
-	pkey := peerKey{
-		exporter: netip.MustParseAddrPort("[::ffff:127.0.0.1]:47389"),
-		ip:       netip.MustParseAddr("::ffff:203.0.113.4"),
-	}
+	p := NewMock(t, r, DefaultConfiguration())
+	c := p.newConnection(nil, netip.MustParseAddr("127.0.0.1"))
+	p.registerConnection(c)
+	p.attachConnection(c)
+	pkey := peerKey{ip: netip.MustParseAddr("::ffff:203.0.113.4")}
 
 	// Type 2 routes
 	macIP, err := bgp.NewEVPNMacIPAdvertisementRoute(
@@ -1643,7 +1742,7 @@ func TestEVPNWithoutPrefix(t *testing.T) {
 		t.Fatalf("NewPathAttributeMpUnreachNLRI() error:\n%+v", err)
 	}
 	for _, attr := range []bgp.PathAttributeInterface{reach, reach, unreach} {
-		p.handleRouteMonitoring(pkey, &bmp.BMPRouteMonitoring{
+		p.handleRouteMonitoring(c, pkey, &bmp.BMPRouteMonitoring{
 			BGPUpdate: bgp.NewBGPUpdateMessage(nil, []bgp.PathAttributeInterface{attr}, nil),
 		})
 	}
@@ -1662,7 +1761,7 @@ func TestEVPNWithoutPrefix(t *testing.T) {
 
 	// Also check that no routes have been stored.
 	stored := 0
-	for _, rs := range p.rib.shards {
+	for _, rs := range c.rib.shards {
 		stored += len(rs.routes)
 	}
 	if diff := helpers.Diff(stored, 0); diff != "" {

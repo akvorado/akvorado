@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/netip"
-	"time"
 
 	"github.com/osrg/gobgp/v4/pkg/packet/bgp"
 	"github.com/osrg/gobgp/v4/pkg/packet/bmp"
@@ -29,11 +27,12 @@ type bmpMessage struct {
 // serveConnection handles the connection from an exporter. It reads BMP
 // messages from the TCP connection and sends them to a processing goroutine
 // via a bounded channel.
-func (p *Provider) serveConnection(conn *net.TCPConn, exporter netip.AddrPort, connection uint64, exporterStr string) error {
+func (p *Provider) serveConnection(c *connection) error {
+	conn := c.conn
+	exporterStr := c.exporterStr
 	p.metrics.openedConnections.WithLabelValues(exporterStr).Inc()
 	metricsClosedConnections, _ := p.metrics.closedConnections.GetMetricWithLabelValues(exporterStr)
 	logger := p.r.With().Str("exporter", exporterStr).Logger()
-	conn.SetLinger(0)
 
 	// Channel for passing messages to the processing goroutine
 	ch := make(chan bmpMessage, p.config.MessageBuffer)
@@ -47,7 +46,10 @@ func (p *Provider) serveConnection(conn *net.TCPConn, exporter netip.AddrPort, c
 		case <-stop:
 			<-processingDone
 			logger.Info().Msgf("connection down for %s", exporterStr)
-			p.handleConnectionDown(connection)
+			if c.attached {
+				p.detachConnection(c)
+			}
+			close(c.done)
 		case <-p.t.Dying():
 			// No need to clean up
 		}
@@ -60,20 +62,10 @@ func (p *Provider) serveConnection(conn *net.TCPConn, exporter netip.AddrPort, c
 	// Start processing goroutine
 	p.t.Go(func() error {
 		defer close(processingDone)
-		p.processMessages(conn, exporter, connection, exporterStr, ch)
+		p.processMessages(c, ch)
 		return nil
 	})
 	defer close(ch)
-
-	// Setup TCP keepalive
-	if err := conn.SetKeepAlive(true); err != nil {
-		p.r.Err(err).Msg("unable to enable keepalive")
-		return nil
-	}
-	if err := conn.SetKeepAlivePeriod(time.Minute); err != nil {
-		p.r.Err(err).Msg("unable to set keepalive period")
-		return nil
-	}
 
 	// Handle panics
 	defer func() {
@@ -84,7 +76,7 @@ func (p *Provider) serveConnection(conn *net.TCPConn, exporter netip.AddrPort, c
 	}()
 
 	// Reading from connection
-	p.handleConnectionUp(exporter)
+	p.handleConnectionUp(c)
 	init := false
 	header := make([]byte, bmp.BMP_HEADER_SIZE)
 	metricRouteMonitoring, _ := p.metrics.messages.GetMetricWithLabelValues(exporterStr, "route-monitoring")
@@ -162,6 +154,13 @@ func (p *Provider) serveConnection(conn *net.TCPConn, exporter netip.AddrPort, c
 			}
 			return nil
 		}
+		if !c.attached {
+			// Ignore connections not speaking BMP, like port scans.
+			if !p.registerConnection(c) {
+				return nil
+			}
+			p.attachConnection(c)
+		}
 		if msg.Body == nil || msg.Header.Type == bmp.BMP_MSG_ROUTE_MIRRORING {
 			// We do not want to parse route mirroring messages as they can
 			// contain malformed BGP messages.
@@ -190,7 +189,8 @@ func (p *Provider) serveConnection(conn *net.TCPConn, exporter netip.AddrPort, c
 }
 
 // processMessages reads BMP messages from the channel and processes them.
-func (p *Provider) processMessages(conn *net.TCPConn, exporter netip.AddrPort, connection uint64, exporterStr string, ch <-chan bmpMessage) {
+func (p *Provider) processMessages(c *connection, ch <-chan bmpMessage) {
+	exporterStr := c.exporterStr
 	logger := p.r.With().Str("exporter", exporterStr).Logger()
 	defer func() {
 		if r := recover(); r != nil {
@@ -198,10 +198,16 @@ func (p *Provider) processMessages(conn *net.TCPConn, exporter netip.AddrPort, c
 			p.metrics.panics.WithLabelValues(exporterStr).Inc()
 		}
 		// We need to close the connection to unstuck the I/O goroutine.
-		conn.Close()
+		c.conn.Close()
 	}()
 
 	for m := range ch {
+		select {
+		case <-c.replaced:
+			return
+		default:
+		}
+
 		msg := m.msg
 		body := m.body
 
@@ -214,12 +220,10 @@ func (p *Provider) processMessages(conn *net.TCPConn, exporter netip.AddrPort, c
 				return
 			}
 			body = body[bmp.BMP_PEER_HEADER_SIZE:]
-			pkey = peerKeyFromBMPPeerHeader(exporter, connection, &msg.PeerHeader)
-			p.mu.RLock()
-			if pinfo, ok := p.peers[pkey]; ok {
+			pkey = peerKeyFromBMPPeerHeader(&msg.PeerHeader)
+			if pinfo, ok := c.peers[pkey]; ok {
 				marshallingOptions = pinfo.marshallingOptions
 			}
-			p.mu.RUnlock()
 		}
 
 		if err := msg.Body.ParseBody(&msg, body, marshallingOptions...); err != nil {
@@ -275,11 +279,11 @@ func (p *Provider) processMessages(conn *net.TCPConn, exporter netip.AddrPort, c
 			logger.Info().Msg("termination message received")
 			return
 		case *bmp.BMPPeerUpNotification:
-			p.handlePeerUpNotification(pkey, body)
+			p.handlePeerUpNotification(c, pkey, body)
 		case *bmp.BMPPeerDownNotification:
-			p.handlePeerDownNotification(pkey)
+			p.handlePeerDownNotification(c, pkey)
 		case *bmp.BMPRouteMonitoring:
-			p.handleRouteMonitoring(pkey, body)
+			p.handleRouteMonitoring(c, pkey, body)
 		}
 	}
 }

@@ -36,6 +36,7 @@ __pycache__/
 /outlet/metadata/provider/gnmi/ifspeedpathunit_enumer.go
 /outlet/metadata/provider/snmp/authprotocol_enumer.go
 /outlet/metadata/provider/snmp/privprotocol_enumer.go
+/outlet/routing/provider/bmp/proxyprotocol_enumer.go
 
 # Auto: *.pb.go
 /common/pb/rawflow.pb.go

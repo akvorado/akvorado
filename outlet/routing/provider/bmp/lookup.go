@@ -16,12 +16,11 @@ type LookupResult = provider.LookupResult
 
 var errNoRouteFound = errors.New("no route found")
 
-// Lookup lookups a route for the provided IP address. It favors the
-// provided next hop if provided. This is somewhat approximate because
-// we use the best route we have, while the exporter may not have this
-// best route available. The returned result should not be modified!
-// The last parameter, the agent, is ignored by this provider.
-func (p *Provider) Lookup(_ context.Context, ip, nh, _ netip.Addr) (LookupResult, error) {
+// Lookup lookups a route for the provided IP address in the RIB of the provided
+// agent. It favors the provided next hop if provided. The result is approximate
+// when the agent has no RIB, as we use the one from another exporter. It may block
+// until the routes are complete. The returned result should not be modified!
+func (p *Provider) Lookup(ctx context.Context, ip, nh, agent netip.Addr) (LookupResult, error) {
 	if !p.config.CollectASNs && !p.config.CollectASPaths && !p.config.CollectCommunities {
 		return LookupResult{}, nil
 	}
@@ -29,7 +28,11 @@ func (p *Provider) Lookup(_ context.Context, ip, nh, _ netip.Addr) (LookupResult
 		return LookupResult{}, nil
 	}
 
-	attributes, nhResult, plen, found := p.rib.LookupRoute(ip, nh)
+	r := p.lookupRIB(ctx, agent)
+	if r == nil {
+		return LookupResult{}, errNoRouteFound
+	}
+	attributes, nhResult, plen, found := r.LookupRoute(ip, nh)
 	if !found {
 		return LookupResult{}, errNoRouteFound
 	}

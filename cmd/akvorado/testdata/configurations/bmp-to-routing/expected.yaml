@@ -5,14 +5,17 @@ paths:
       type: bmp
       listen: 127.0.0.1:1179
       messagebuffer: 10000
+      proxyprotocol: auto
       collectasns: true
       collectaspaths: false
       collectcommunities: true
       keep: 1h0m0s
+      initialdelay: 1m0s
       rds: []
       rts: []
       receivebuffer: 0
-      ribshards: 16
+      exporterfallback: true
+      ribshards: 4
   outlet.0.core.asnproviders:
     - flow
     - routing

@@ -325,6 +325,12 @@ For the BMP provider, the following keys are accepted:
 
 - `listen` specifies the IP address and port to listen for incoming connections
   (default port is 10179).
+- `proxy-protocol` tells if a proxy in front of Akvorado provides the address of
+  the exporter with the [PROXY protocol][] (version 1 or 2). With `auto` (the
+  default), it is used when present. With `enabled`, it is mandatory and must
+  contain the address of the exporter. With `disabled`, it is not accepted. With
+  `auto` and `enabled`, any host able to connect can choose the address of the
+  exporter.
 - `rds` is a list of route distinguishers to accept. Use 0 to accept routes
   without a route distinguisher.
 - `rts` is a list of route targets to accept. Only BGP updates carrying a
@@ -339,6 +345,11 @@ For the BMP provider, the following keys are accepted:
   regular and large communities, but not extended communities.
 - `keep` defines how long to keep routes from a terminated BMP
   connection.
+- `initial-delay` is the maximum time to wait for an exporter to send all its
+  routes, using the End-of-RIB markers (default: 1 minute). Meanwhile, its older
+  routes or the ones from `exporter-fallback` are used. On start, or without such
+  routes, flow processing is paused. The `initial_delay_elapsed_total` metric is
+  increased when the time is over.
 - `receive-buffer` is the size of the kernel receive buffer in bytes for each
   established BMP connection.
 - `message-buffer` is the maximum number of BMP messages buffered between the
@@ -346,10 +357,20 @@ For the BMP provider, the following keys are accepted:
   full, the reader blocks, relying on TCP backpressure. This decouples IO from
   processing and prevents the sender from declaring the session stuck during
   slow operations.
-- `rib-shards` is the number of shards for the RIB (default: 16, max: 256). The
-  RIB is split across independent shards to reduce lock contention when
-  processing routes from multiple BMP connections concurrently. Increasing the
-  number of shards increase the memory usage.
+- `exporter-fallback` tells to use the routes of the exporter with the most
+  prefixes when an exporter does not send any route (default: true).
+- `rib-shards` is the number of shards for the RIB of each exporter (default:
+  4, max: 256). Each shard has its own lock, so that updating routes does not
+  block all the lookups. Increasing the number of shards increases the memory
+  usage.
+
+An exporter is identified by its IP address, which should be the same for flows
+and BMP. Only one BMP connection is accepted for each exporter: a new connection
+replaces the previous one. Routes are not shared between exporters: the memory
+usage depends on the total number of routes. When BMP connections go through a
+proxy, enable the PROXY protocol on it.
+
+[PROXY protocol]: https://www.haproxy.org/download/3.5/doc/proxy-protocol.txt
 
 If you do not need AS paths and communities, you can disable them to save memory
 and disk space in ClickHouse.
@@ -716,8 +737,8 @@ The following configuration keys are accepted:
   providing a non-default route is taken. The default value is `flow` and `routing`.
 - `startup-delay` defines how long to wait at start before processing flows. It
   is disabled by default. This is useful when using the [BMP
-  provider](#bmp-provider): the routers need some time to connect and send their
-  routes. Flows are not lost during that time, they accumulate in Kafka.
+  provider](#bmp-provider): the routers need some time to connect. Flows are not
+  lost during that time, they accumulate in Kafka.
 
 #### Classification
 

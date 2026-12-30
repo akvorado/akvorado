@@ -101,6 +101,38 @@ outlet_forwardedflows: jsonpath "$.data.result[0].value[1]" toInt
 # variable "outlet_forwardedflows" >= {{ outlet_receivedflows }}
 variable "outlet_forwardedflows" > 10
 
+## Check outlet has a BMP peer up for the 4 exporters
+GET http://127.0.0.1:8080/prometheus/api/v1/query
+[Query]
+query: akvorado_outlet_routing_provider_bmp_peers{job="akvorado-outlet"} > 0
+HTTP 200
+[Asserts]
+jsonpath "$.data.result" count >= 4
+
+## Check outlet has routes for the 4 exporters
+GET http://127.0.0.1:8080/prometheus/api/v1/query
+[Query]
+query: akvorado_outlet_routing_provider_bmp_routes{job="akvorado-outlet"} > 0
+HTTP 200
+[Asserts]
+jsonpath "$.data.result" count >= 4
+
+## Check outlet received the End-of-RIB markers before the end of the initial delay
+GET http://127.0.0.1:8080/prometheus/api/v1/query
+[Query]
+query: akvorado_outlet_routing_provider_bmp_initial_delay_elapsed_total{job="akvorado-outlet"} > 0
+HTTP 200
+[Asserts]
+jsonpath "$.data.result" count == 0
+
+## Check exporters use the same address for BMP and flows
+GET http://127.0.0.1:8080/prometheus/api/v1/query
+[Query]
+query: akvorado_outlet_routing_provider_bmp_peers{job="akvorado-outlet"} > 0 and on (exporter) akvorado_inlet_flow_input_udp_packets_total{job="akvorado-inlet",listener=":2055"}
+HTTP 200
+[Asserts]
+jsonpath "$.data.result" count >= 4
+
 ## Check outlet forwarded flows to ClickHouse
 GET http://127.0.0.1:8080/prometheus/api/v1/query
 [Query]
