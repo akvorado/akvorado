@@ -288,6 +288,71 @@ func TestFetchError(t *testing.T) {
 	}
 }
 
+func TestStopBeforeFirstRecord(t *testing.T) {
+	r := reporter.NewMock(t)
+	topicName := fmt.Sprintf("test-topic-%d", rand.Int())
+	cluster, err := kfake.NewCluster(
+		kfake.NumBrokers(1),
+		kfake.SeedTopics(1, topicName),
+		kfake.WithLogger(kafka.NewLogger(r)),
+	)
+	if err != nil {
+		t.Fatalf("NewCluster() error: %v", err)
+	}
+	t.Cleanup(cluster.Close)
+
+	configuration := kafka.DefaultConfiguration()
+	configuration.Brokers = cluster.ListenAddrs()
+	opts, err := kafka.NewConfig(r, configuration)
+	if err != nil {
+		t.Fatalf("NewConfig() error:\n%+v", err)
+	}
+	client, err := kgo.NewClient(append(opts,
+		kgo.ConsumerGroup(fmt.Sprintf("outlet-%d", rand.Int())),
+		kgo.ConsumeTopics(topicName),
+		kgo.ConsumeStartOffset(kgo.NewOffset().AtStart()),
+		kgo.AutoCommitMarks(),
+	)...)
+	if err != nil {
+		t.Fatalf("NewClient() error:\n%+v", err)
+	}
+	t.Cleanup(client.Close)
+	record := &kgo.Record{Topic: topicName, Value: []byte("hello")}
+	if err := client.ProduceSync(t.Context(), record).FirstErr(); err != nil {
+		t.Fatalf("ProduceSync() error:\n%+v", err)
+	}
+	pollCtx, pollCancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer pollCancel()
+	fetches := client.PollRecords(pollCtx, 1)
+	if diff := helpers.Diff(fetches.NumRecords(), 1); diff != "" {
+		t.Fatalf("PollRecords() (-got, +want):\n%s", diff)
+	}
+
+	c, err := New(r, DefaultConfiguration(), Dependencies{Daemon: daemon.NewMock(t)})
+	if err != nil {
+		t.Fatalf("New() error:\n%+v", err)
+	}
+	consumer := c.(*realComponent).newConsumer(0, func(context.Context, []byte) error { return nil })
+
+	// Stopped before the first record
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := consumer.ProcessFetches(ctx, client, fetches); !errors.Is(err, context.Canceled) {
+		t.Fatalf("ProcessFetches() error:\n%+v", err)
+	}
+	if diff := helpers.Diff(len(client.MarkedOffsets()), 0); diff != "" {
+		t.Fatalf("MarkedOffsets() (-got, +want):\n%s", diff)
+	}
+
+	// Not stopped
+	if err := consumer.ProcessFetches(t.Context(), client, fetches); err != nil {
+		t.Fatalf("ProcessFetches() error:\n%+v", err)
+	}
+	if diff := helpers.Diff(client.MarkedOffsets()[topicName][0].Offset, int64(1)); diff != "" {
+		t.Fatalf("MarkedOffsets() (-got, +want):\n%s", diff)
+	}
+}
+
 func TestWorkerStop(t *testing.T) {
 	r := reporter.NewMock(t)
 	topicName := fmt.Sprintf("test-topic3-%d", rand.Int())

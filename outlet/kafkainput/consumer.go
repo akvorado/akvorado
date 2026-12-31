@@ -85,6 +85,10 @@ func (c *Consumer) ProcessFetches(ctx context.Context, client *kgo.Client, fetch
 					var epoch int32
 					var offset int64
 					defer func() {
+						if offset == 0 {
+							// Nothing was processed. Marking offset 0 would replay the partition.
+							return
+						}
 						client.MarkCommitOffsets(map[string]map[int32]kgo.EpochOffset{
 							topic.Topic: {
 								partition.Partition: kgo.EpochOffset{Epoch: epoch, Offset: offset},
