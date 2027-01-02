@@ -58,7 +58,7 @@ require (
 	github.com/yuin/goldmark/v2 v2.2.0
 	go.uber.org/mock v0.6.0
 	go.yaml.in/yaml/v4 v4.0.0
-	golang.org/x/arch v0.33.0
+	golang.org/x/arch v0.34.0
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.51.0
