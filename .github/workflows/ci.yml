@@ -168,7 +168,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@v32.1.0
+      - uses: cachix/install-nix-action@v32.1.1
       - name: Update dependency hashes
         run: nix run .#update
       - name: Abort on release if not up-to-date
@@ -190,7 +190,7 @@ jobs:
     steps:
       # Setup
       - uses: docker/setup-buildx-action@v4.4.1
-      - uses: cachix/install-nix-action@v32.1.0
+      - uses: cachix/install-nix-action@v32.1.1
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
@@ -268,7 +268,7 @@ jobs:
           name: e2e-coverage
           path: test/e2e
       - name: Upload unittests coverage
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           token: &codecov-token bab8d6d9-e90c-4e37-b156-38a9a4c2108e  # not ideal, but limited risk
           files: ./test/linux/go/profile.out,./test/linux/js/cobertura-coverage.xml
@@ -276,7 +276,7 @@ jobs:
           disable_search: true
           fail_ci_if_error: true
       - name: Upload e2e coverage
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           token: *codecov-token
           files: ./test/e2e/e2e-coverage.out
@@ -351,7 +351,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: console/frontend/.nvmrc
       - name: Bootstrap pnpm through npx
@@ -535,7 +535,7 @@ jobs:
 
       # Publish release
       - name: Publish release
-        uses: softprops/action-gh-release@v3.0.4
+        uses: softprops/action-gh-release@v3.1.1
         with:
           body_path: changelog.md
           draft: true
